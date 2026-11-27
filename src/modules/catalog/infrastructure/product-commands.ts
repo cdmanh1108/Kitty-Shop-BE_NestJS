@@ -4,6 +4,7 @@ import { serializableTransaction } from '@database/prisma/transaction';
 import { activeOccupyingAllocationWhere } from './catalog-rental-allocation.query';
 import type { CreateProductData, UpdateProductData } from '../domain/catalog-product.inputs';
 import type { CatalogProductRepository } from '../domain/catalog-product.repository';
+import { PRODUCT_STATUS } from '../domain/catalog-status';
 import {
   CATALOG_ERROR_CODE,
   CatalogCategoryError,
@@ -238,6 +239,19 @@ export async function archiveProduct(
     return true;
   });
 }
+
+export async function restoreProduct(
+  prisma: PrismaService,
+  shopId: string,
+  id: string,
+): Promise<boolean> {
+  const { count } = await prisma.product.updateMany({
+    where: { id, shopId, status: 'ARCHIVED', archivedAt: { not: null } },
+    data: { status: PRODUCT_STATUS.INACTIVE, archivedAt: null },
+  });
+  return count === 1;
+}
+
 async function assertProductCanArchive(
   tx: Prisma.TransactionClient,
   shopId: string,

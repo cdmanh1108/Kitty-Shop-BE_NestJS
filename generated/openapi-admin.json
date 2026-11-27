@@ -1762,6 +1762,39 @@
         "x-api-surface": "admin"
       }
     },
+    "/admin/products/{id}/restore": {
+      "patch": {
+        "operationId": "CatalogController_restoreProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "Không tìm thấy sản phẩm đã lưu trữ."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Restore an archived product as inactive",
+        "tags": [
+          "Admin - Catalog"
+        ],
+        "x-api-surface": "admin"
+      }
+    },
     "/admin/products/{id}/media": {
       "post": {
         "operationId": "CatalogController_addProductMedia",

@@ -37,6 +37,8 @@ local reset, production setup and rerun behavior.
 
 - `Product` is the catalog item; `ProductVariant` describes size/color; each
   `InventoryItem` is a physical rentable unit.
+- Restoring an archived product sets its status to `INACTIVE` and clears
+  `archived_at`. Activation for new rentals requires a separate Admin action.
 - `RentalOrder` owns the requested full timestamp interval. `RentalOrderItem`
   snapshots product/variant names, price, deposit, billing role, and pricing
   policy. `RentalItemAllocation` reserves a physical item over a half-open

@@ -59,7 +59,13 @@ import {
   countProductMediaByStorageKey,
   lookupProducts,
 } from './product-queries';
-import { createProduct, addVariant, updateProduct, archiveProduct } from './product-commands';
+import {
+  createProduct,
+  addVariant,
+  updateProduct,
+  archiveProduct,
+  restoreProduct,
+} from './product-commands';
 import {
   addProductMedia,
   claimProductMediaUpload,
@@ -342,6 +348,12 @@ export class PrismaCatalogRepository
     ...args: Parameters<CatalogRepository['archiveProduct']>
   ): ReturnType<CatalogRepository['archiveProduct']> {
     return archiveProduct(this.prisma, ...args);
+  }
+
+  restoreProduct(
+    ...args: Parameters<CatalogRepository['restoreProduct']>
+  ): ReturnType<CatalogRepository['restoreProduct']> {
+    return restoreProduct(this.prisma, ...args);
   }
 
   addProductMedia(

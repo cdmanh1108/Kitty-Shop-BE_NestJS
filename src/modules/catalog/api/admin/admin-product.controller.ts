@@ -9,7 +9,10 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -22,6 +25,7 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiConsumes,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -183,6 +187,16 @@ export class AdminProductController {
   @ApiOperation({ summary: 'Safely archive a product if it has no active rental orders' })
   archiveProduct(@CurrentUser() user: CurrentUserType, @Param('id') id: string) {
     return this.service.archiveProduct(user, id);
+  }
+
+  @Patch('products/:id/restore')
+  @Permissions(PERMISSIONS.CATALOG_MANAGE)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ description: 'Không tìm thấy sản phẩm đã lưu trữ.' })
+  @ApiOperation({ summary: 'Restore an archived product as inactive' })
+  restoreProduct(@CurrentUser() user: CurrentUserType, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.restoreProduct(user, id);
   }
 
   @Post('products/:id/media')

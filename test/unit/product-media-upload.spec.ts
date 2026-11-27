@@ -65,6 +65,7 @@ describe('ProductMediaService', () => {
       deleteProductVariant: jest.fn(),
       updateProduct: jest.fn(),
       archiveProduct: jest.fn(),
+      restoreProduct: jest.fn(),
       addProductMedia: addMedia,
       claimProductMediaUpload: claimUpload,
       releaseProductMediaUpload: jest.fn(),

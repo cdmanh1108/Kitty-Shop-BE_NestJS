@@ -30,6 +30,7 @@ describe('ProductService', () => {
   let createProductMock: jest.MockedFunction<CatalogProductRepository['createProduct']>;
   let updateProductMock: jest.MockedFunction<CatalogProductRepository['updateProduct']>;
   let archiveProductMock: jest.MockedFunction<CatalogProductRepository['archiveProduct']>;
+  let restoreProductMock: jest.MockedFunction<CatalogProductRepository['restoreProduct']>;
   let updateProductVariantMock: jest.MockedFunction<
     CatalogProductRepository['updateProductVariant']
   >;
@@ -55,6 +56,7 @@ describe('ProductService', () => {
     createProductMock = jest.fn();
     updateProductMock = jest.fn();
     archiveProductMock = jest.fn();
+    restoreProductMock = jest.fn();
     updateProductVariantMock = jest.fn();
     setProductVariantArchivedMock = jest.fn();
     deleteProductVariantMock = jest.fn();
@@ -71,6 +73,7 @@ describe('ProductService', () => {
       deleteProductVariant: deleteProductVariantMock,
       updateProduct: updateProductMock,
       archiveProduct: archiveProductMock,
+      restoreProduct: restoreProductMock,
       addProductMedia: jest.fn(),
       claimProductMediaUpload: jest.fn(),
       releaseProductMediaUpload: jest.fn(),
@@ -425,6 +428,34 @@ describe('ProductService', () => {
       await expect(service.archiveProduct(mockUser, 'prod-1')).rejects.toThrow(
         CatalogInvariantError,
       );
+    });
+  });
+
+  describe('restoreProduct', () => {
+    it('restores a product within the current shop and audits it as inactive', async () => {
+      restoreProductMock.mockResolvedValue(true);
+      await service.restoreProduct(mockUser, 'prod-1');
+      expect(restoreProductMock).toHaveBeenCalledWith(mockUser.shopId, 'prod-1');
+      expect(auditLogMock).toHaveBeenCalledWith({
+        shopId: mockUser.shopId,
+        actorUserId: mockUser.userId,
+        actorMemberId: mockUser.memberId,
+        action: 'RESTORE',
+        entityType: 'product',
+        entityId: 'prod-1',
+        oldValues: { status: 'ARCHIVED' },
+        newValues: { status: 'INACTIVE' },
+      });
+      expect(invalidateCache).toHaveBeenCalledWith('products');
+    });
+
+    it('reports a missing or non-archived product without audit or cache invalidation', async () => {
+      restoreProductMock.mockResolvedValue(false);
+      await expect(service.restoreProduct(mockUser, 'prod-1')).rejects.toBeInstanceOf(
+        CatalogResourceNotFoundError,
+      );
+      expect(auditLogMock).not.toHaveBeenCalled();
+      expect(invalidateCache).not.toHaveBeenCalled();
     });
   });
 

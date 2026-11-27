@@ -159,6 +159,24 @@ describe('repository persistence boundaries', () => {
     ]);
   });
 
+  it('restores only archived products in the current shop with one conditional write', async () => {
+    const update = jest.spyOn(prisma.product, 'updateMany').mockResolvedValue({ count: 1 });
+    const catalog = new PrismaCatalogRepository(
+      prisma,
+      new ConfiguredPublicMediaUrlResolver('https://assets.test.example'),
+      rentalPolicies,
+    );
+
+    await expect(catalog.restoreProduct('shop', 'product')).resolves.toBe(true);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'product', shopId: 'shop', status: 'ARCHIVED', archivedAt: { not: null } },
+      data: { status: 'INACTIVE', archivedAt: null },
+    });
+    update.mockResolvedValue({ count: 0 });
+    await expect(catalog.restoreProduct('shop', 'product')).resolves.toBe(false);
+  });
+
   it('preserves the catalog detail relation filters and ordering', async () => {
     const find = jest.spyOn(prisma.product, 'findFirst').mockResolvedValue(null);
     await new PrismaCatalogRepository(

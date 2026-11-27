@@ -18,6 +18,7 @@ import type {
   UpdateProductVariantInput,
 } from './catalog.contracts';
 import type { ProductVariantRecord } from '../domain/catalog.records';
+import { PRODUCT_STATUS } from '../domain/catalog-status';
 import { CATALOG_ERROR_CODE, CatalogInvariantError } from '../domain/catalog-errors';
 import {
   CatalogResourceNotFoundError,
@@ -246,6 +247,22 @@ export class ProductService {
     });
     await this.storefrontCache.invalidate('products');
     return { success: true as const };
+  }
+
+  async restoreProduct(user: CurrentUser, id: string): Promise<void> {
+    const restored = await this.repository.restoreProduct(user.shopId, id);
+    if (!restored) throw new CatalogResourceNotFoundError('Không tìm thấy sản phẩm đã lưu trữ.');
+    await this.audit.log({
+      shopId: user.shopId,
+      actorUserId: user.userId,
+      actorMemberId: user.memberId,
+      action: 'RESTORE',
+      entityType: 'product',
+      entityId: id,
+      oldValues: { status: 'ARCHIVED' },
+      newValues: { status: PRODUCT_STATUS.INACTIVE },
+    });
+    await this.storefrontCache.invalidate('products');
   }
 }
 

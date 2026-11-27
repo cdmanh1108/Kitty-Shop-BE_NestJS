@@ -74,6 +74,7 @@ export interface CatalogProductRepository {
   ): Promise<DeleteProductVariantResult>;
   updateProduct(shopId: string, id: string, input: UpdateProductData): Promise<UpdateProductResult>;
   archiveProduct(shopId: string, id: string): Promise<boolean>;
+  restoreProduct(shopId: string, id: string): Promise<boolean>;
   addProductMedia(
     shopId: string,
     productId: string,
