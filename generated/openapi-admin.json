@@ -2630,6 +2630,56 @@
         "x-api-surface": "admin"
       }
     },
+    "/admin/rental-orders/calendar": {
+      "get": {
+        "operationId": "RentalController_calendar",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "until",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RentalCalendarOrderResDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List orders overlapping a calendar range of up to 42 days",
+        "tags": [
+          "Admin - Rental Orders"
+        ],
+        "x-api-surface": "admin"
+      }
+    },
     "/admin/rental-orders/{id}": {
       "get": {
         "operationId": "RentalController_get",
@@ -7099,6 +7149,47 @@
           "payments",
           "deliveries",
           "statusHistory"
+        ]
+      },
+      "RentalCalendarOrderResDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "rentalStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rentalEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "itemCount": {
+            "type": "number"
+          },
+          "productCount": {
+            "type": "number"
+          },
+          "customerName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "rentalStartAt",
+          "rentalEndAt",
+          "status",
+          "itemCount",
+          "productCount",
+          "customerName"
         ]
       },
       "RescheduleRentalReqDto": {

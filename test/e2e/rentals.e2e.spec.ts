@@ -94,4 +94,61 @@ describe('Rental HTTP command and shop boundaries', () => {
       .expect(401);
     expect(await prisma.rentalOrder.count()).toBe(1);
   });
+
+  it('returns a compact 150-order calendar and excludes orders on the range boundaries', async () => {
+    const a = await rentalScenario(prisma);
+    const auth = 'Bearer ' + generateTestAccessToken(a.principal);
+    const created = await request(server)
+      .post('/api/v1/admin/rental-orders')
+      .set('Authorization', auth)
+      .set('Idempotency-Key', 'calendar-fixture-order')
+      .send(a.input)
+      .expect(201);
+    const { id } = JSON.parse(created.text) as { id: string };
+    const from = '2026-10-11T00:00:00.000Z';
+    const until = a.input.rentalEndAt;
+    const sample = {
+      shopId: a.shop.id,
+      customerId: a.customer.id,
+      source: 'OFFLINE' as const,
+      rentalStartAt: a.input.rentalStartAt,
+      rentalEndAt: a.input.rentalEndAt,
+    };
+    await prisma.rentalOrder.createMany({
+      data: [
+        ...Array.from({ length: 149 }, (_, index) => ({
+          ...sample,
+          orderNumber: `CALENDAR-${index}`,
+        })),
+        { ...sample, orderNumber: 'ENDS-AT-START', rentalEndAt: from },
+        {
+          ...sample,
+          orderNumber: 'STARTS-AT-END',
+          rentalStartAt: until,
+          rentalEndAt: '2026-10-13T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const response = await request(server)
+      .get('/api/v1/admin/rental-orders/calendar')
+      .set('Authorization', auth)
+      .query({ from, until })
+      .expect(200);
+    const rows: unknown = JSON.parse(response.text);
+    expect(rows).toHaveLength(150);
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        id,
+        customerName: a.customer.fullName,
+        rentalStartAt: a.input.rentalStartAt,
+        rentalEndAt: until,
+        itemCount: 1,
+        productCount: 1,
+      }),
+    );
+    expect(response.text).not.toMatch(
+      /ENDS-AT-START|STARTS-AT-END|"phone"|"grandTotal"|"paymentStatus"/,
+    );
+  });
 });

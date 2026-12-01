@@ -55,6 +55,7 @@ import {
   TransitionRentalReqDto,
 } from './dto/rental-lifecycle.dto';
 import { CreateRentalOrderReqDto } from './dto/rental-creation.dto';
+import { RentalCalendarOrderResDto, RentalCalendarQueryDto } from './dto/rental-calendar.dto';
 import {
   RentalListQueryDto,
   RentalOrderPageResDto,
@@ -107,6 +108,19 @@ export class AdminRentalController {
       items: page.items.map((item) => toRentalSummary(this.responses.summary(item))),
       meta: page.meta,
     };
+  }
+
+  @Get('calendar')
+  @Permissions(PERMISSIONS.RENTALS_VIEW)
+  @ApiOperation({ summary: 'List orders overlapping a calendar range of up to 42 days' })
+  @ApiOkResponse({ type: [RentalCalendarOrderResDto] })
+  async calendar(@CurrentUser() user: CurrentUserType, @Query() query: RentalCalendarQueryDto) {
+    const orders = await this.reads.listCalendar(user, query.from, query.until);
+    return orders.map((order) => ({
+      ...order,
+      rentalStartAt: order.rentalStartAt.toISOString(),
+      rentalEndAt: order.rentalEndAt.toISOString(),
+    }));
   }
 
   @Get(':id')

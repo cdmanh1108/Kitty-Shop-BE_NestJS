@@ -6,7 +6,9 @@ import {
   type RentalOrderReader,
 } from '../domain/ports/rental-order-reader.port';
 import type { RentalListQuery } from './rental.contracts';
-import { RentalNotFoundError } from './rental.errors';
+import { InvalidRentalPeriodError, RentalNotFoundError } from './rental.errors';
+
+const MAX_CALENDAR_DAYS = 42;
 
 @Injectable()
 export class RentalReadService {
@@ -30,6 +32,17 @@ export class RentalReadService {
       sortBy: query.sortBy,
       sortDirection: query.sortDirection,
     });
+  }
+
+  listCalendar(user: CurrentUser, fromIso: string, untilIso: string) {
+    const from = new Date(fromIso);
+    const until = new Date(untilIso);
+    if (calculateRentalDurationDays(from, until) > MAX_CALENDAR_DAYS) {
+      throw new InvalidRentalPeriodError(
+        `Lịch thuê chỉ xem được tối đa ${MAX_CALENDAR_DAYS} ngày mỗi lần.`,
+      );
+    }
+    return this.orderReader.listCalendar({ shopId: user.shopId, from, until });
   }
 
   async get(user: CurrentUser, id: string) {

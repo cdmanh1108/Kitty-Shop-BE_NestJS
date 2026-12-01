@@ -55,29 +55,58 @@ export async function list(
     }),
     prisma.rentalOrder.count({ where }),
   ]);
-  const counts = items.length
-    ? await prisma.rentalOrderItem.groupBy({
-        by: ['orderId'],
-        where: { shopId: input.shopId, orderId: { in: items.map((item) => item.id) } },
-        orderBy: { orderId: 'asc' },
-        _sum: { quantity: true },
-        _count: { _all: true },
-      })
-    : [];
-  const countByOrder = new Map(
-    counts.map((row) => [
-      row.orderId,
-      { itemCount: row._sum.quantity ?? 0, productCount: row._count._all },
-    ]),
-  );
   return {
-    items: items.map((item) => ({
-      ...item,
-      itemCount: countByOrder.get(item.id)?.itemCount ?? 0,
-      productCount: countByOrder.get(item.id)?.productCount ?? 0,
-    })),
+    items: await withOrderCounts(prisma, input.shopId, items),
     meta: paginateMeta(input.page, input.limit, total),
   };
+}
+
+export async function listCalendar(
+  prisma: PrismaService,
+  input: Parameters<RentalOrderReader['listCalendar']>[0],
+): ReturnType<RentalOrderReader['listCalendar']> {
+  const orders = await prisma.rentalOrder.findMany({
+    where: {
+      shopId: input.shopId,
+      rentalStartAt: { lt: input.until },
+      rentalEndAt: { gt: input.from },
+    },
+    select: {
+      id: true,
+      orderNumber: true,
+      rentalStartAt: true,
+      rentalEndAt: true,
+      status: true,
+      customer: { select: { fullName: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  const counted = await withOrderCounts(prisma, input.shopId, orders);
+  return counted.map(({ customer, ...order }) => ({ ...order, customerName: customer.fullName }));
+}
+
+async function withOrderCounts<Row extends { id: string }>(
+  prisma: PrismaService,
+  shopId: string,
+  orders: Row[],
+) {
+  if (!orders.length) return [];
+  const counts = await prisma.rentalOrderItem.groupBy({
+    by: ['orderId'],
+    where: { shopId, orderId: { in: orders.map(({ id }) => id) } },
+    orderBy: { orderId: 'asc' },
+    _sum: { quantity: true },
+    _count: { _all: true },
+  });
+  const byOrder = new Map(counts.map((row) => [row.orderId, row]));
+  return orders.map((order) => {
+    const count = byOrder.get(order.id);
+    return {
+      ...order,
+      itemCount: count?._sum.quantity ?? 0,
+      productCount: count?._count._all ?? 0,
+    };
+  });
 }
 
 export function get(

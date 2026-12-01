@@ -47,6 +47,7 @@ export function rentalCreationValidatorMock(): jest.Mocked<RentalCreationValidat
 
 export function rentalOrderReaderMock(): jest.Mocked<RentalOrderReader> {
   return {
+    listCalendar: jest.fn(),
     list: jest.fn(),
     get: jest.fn(),
     getStatus: jest.fn(),

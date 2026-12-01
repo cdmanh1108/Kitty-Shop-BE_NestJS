@@ -20,7 +20,7 @@ import type { RentalLifecycleRepository } from '../domain/ports/rental-lifecycle
 import type { RentalOrderReader } from '../domain/ports/rental-order-reader.port';
 import type { WebAccountRentalOrdersReader } from '../domain/ports/web-account-rental-orders.reader';
 import { customerExists, locationExists } from './rental-creation-validation.queries';
-import { list, get, getStatus, getSchedule } from './rental-admin.queries';
+import { list, listCalendar, get, getStatus, getSchedule } from './rental-admin.queries';
 import {
   findAvailableInventory,
   getBookableVariant,
@@ -105,6 +105,10 @@ export class PrismaRentalRepository
 
   list(...args: Parameters<RentalOrderReader['list']>): ReturnType<RentalOrderReader['list']> {
     return list(this.prisma, ...args);
+  }
+
+  listCalendar(input: Parameters<RentalOrderReader['listCalendar']>[0]) {
+    return listCalendar(this.prisma, input);
   }
 
   get(...args: Parameters<RentalOrderReader['get']>): ReturnType<RentalOrderReader['get']> {

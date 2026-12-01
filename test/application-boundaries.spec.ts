@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import * as ts from 'typescript';
 import type { AuditPort } from '../src/modules/audit/domain/audit.port';
 import type { CurrentUser } from '../src/common/types/current-user';
 import { paginateMeta } from '../src/common/types/pagination';
 import { CreateRentalOrderReqDto } from '../src/modules/rentals/api/admin/dto/rental-creation.dto';
 import { RentalListQueryDto } from '../src/modules/rentals/api/admin/dto/rental-order.dto';
+import { RentalCalendarQueryDto } from '../src/modules/rentals/api/admin/dto/rental-calendar.dto';
 import {
   toCreateRentalOrderInput,
   toRentalListQuery,
@@ -85,6 +87,38 @@ describe('transport to application contracts', () => {
         until: undefined,
       }),
     );
+  });
+
+  it('reads the entire 42-day calendar using the authenticated shop and offset instants', async () => {
+    const ports = rentalServicePorts();
+    ports.orderReader.listCalendar.mockResolvedValue([]);
+    const service = new RentalReadService(ports.orderReader);
+    await expect(
+      service.listCalendar(user, '2026-11-30T00:00:00+07:00', '2027-01-11T00:00:00+07:00'),
+    ).resolves.toEqual([]);
+    expect(ports.orderReader.listCalendar.mock.calls).toEqual([
+      [
+        {
+          shopId: user.shopId,
+          from: new Date('2026-11-29T17:00:00Z'),
+          until: new Date('2027-01-10T17:00:00Z'),
+        },
+      ],
+    ]);
+    expect(() =>
+      service.listCalendar(user, '2026-11-30T00:00:00+07:00', '2027-01-12T00:00:00+07:00'),
+    ).toThrow('tối đa 42 ngày');
+    expect(ports.orderReader.listCalendar.mock.calls).toHaveLength(1);
+  });
+
+  it('requires an explicit timezone on both calendar bounds', () => {
+    const query = plainToInstance(RentalCalendarQueryDto, {
+      from: '2026-11-30T00:00:00',
+      until: '2027-01-11T00:00:00+07:00',
+    });
+    expect(validateSync(query).map(({ property }) => property)).toEqual(['from']);
+    query.from += '+07:00';
+    expect(validateSync(query)).toEqual([]);
   });
 
   it('replays the stored response with the same hash and performs no order write', async () => {

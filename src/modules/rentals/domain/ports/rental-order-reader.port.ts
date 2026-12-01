@@ -2,6 +2,7 @@ import type { RentalOrderDetails, RentalOrderPage } from '../rental.models';
 
 export interface RentalOrderReader {
   list(input: RentalListCriteria): Promise<RentalOrderPage>;
+  listCalendar(input: RentalCalendarCriteria): Promise<RentalCalendarOrder[]>;
   get(shopId: string, id: string): Promise<RentalOrderDetails>;
   getStatus(shopId: string, id: string): Promise<string | null>;
   getSchedule(
@@ -12,6 +13,17 @@ export interface RentalOrderReader {
 }
 
 export const RENTAL_ORDER_READER = Symbol('RENTAL_ORDER_READER');
+
+export interface RentalCalendarCriteria {
+  shopId: string;
+  from: Date;
+  until: Date;
+}
+
+export type RentalCalendarOrder = Pick<
+  RentalOrderPage['items'][number],
+  'id' | 'orderNumber' | 'rentalStartAt' | 'rentalEndAt' | 'status' | 'itemCount' | 'productCount'
+> & { customerName: string };
 
 export const RENTAL_LIST_SORT_FIELDS = [
   'orderNumber',
