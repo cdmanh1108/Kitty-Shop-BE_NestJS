@@ -18,8 +18,13 @@ availability and quote requests, plus signed-in storefront account flows.
 
 - `GET /api/v1/web/categories` lists active storefront categories.
 - `GET /api/v1/web/products` and `/products/latest` return eligible products,
-  variants, and primary media. Product records do not contain rental-rate
-  schedules.
+  variants, and primary media.
+- `/products` accepts `pickupDate` and `returnDate` as a pair. Supply full
+  timestamps with an explicit offset. Pickup must be at or after the current
+  shop minute, return must follow pickup, and the shop's online duration cap
+  applies. Availability, size and color must match the same variant before
+  counting and paginating. Dated results include an optional
+  `matchingVariantId`. Size and color on such rows describe that variant.
 - `GET /api/v1/web/catalog/filters` returns eligible size/color choices.
 - `GET /api/v1/web/products/:slug` returns the public product detail.
 - `GET /api/v1/web/availability` checks a selected variant for a requested
@@ -29,11 +34,31 @@ availability and quote requests, plus signed-in storefront account flows.
 - `GET /api/v1/web/policies` publishes storefront terms and current rental
   policy.
 
-Rental periods use full date-time values with an explicit timezone offset. The
-storefront sends Vietnam time (`+07:00`). Date-only requests are rejected.
+Rental periods use full date-time values with an explicit timezone offset.
+The storefront displays Vietnam time (`+07:00`) and can send the same
+instants in UTC (`Z`). Date-only requests are rejected.
 Rental selection identifies a variant; if `productId` is also supplied, the
 backend verifies it is the selected variant's parent. Duplicate variant lines
 are merged before pricing and allocation.
+
+Availability uses the same physical inventory and reservation rules as the
+quote. A period can begin when a previous reservation ends. An active item
+still out with a renter remains unavailable until released. Product detail
+rechecks the quote, and checkout revalidates availability in its write
+transaction.
+
+Deploy the backend before the Web storefront so dated requests are accepted
+when the filter becomes visible. The change requires no migration or new
+environment variables. On staging, apply a date range on `/thue-do`, open a
+matched product, and verify its selected variant and quote. With a cart on a
+different schedule, verify that selecting an item leaves the cart dates
+intact until the customer chooses how to proceed.
+
+A local PostgreSQL 17 fixture with 300 products, 898 physical items, and
+450 overlapping `HELD` allocations returned 300 undated and 150 dated
+results in the pagination totals. Across 30 warm requests per mode at
+20 rows per page, the end-to-end API p50/p95 were 15/18 ms undated and
+23/29 ms dated. These figures describe a serial loopback benchmark.
 
 ## Orders and accounts
 
