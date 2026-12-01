@@ -66,6 +66,10 @@ Product media uses public/CDN-safe access. Future identity/collateral documents 
 
 Admins with `catalog.manage` can upload one file through `POST /api/v1/admin/products/:id/media/upload` using `multipart/form-data`. The required file field is `file`; optional fields are `altText`, `isPrimary` (defaults to `false`) and `sortOrder` (defaults to `0`). The API accepts JPEG, PNG, GIF and WEBP after checking image signatures, rejects a declared MIME type that does not match the bytes, and caps uploads at 15 MiB. Product ownership is checked in the active shop before storage is written, and the existing serializable media command rechecks ownership before persisting the row.
 
+New managed catalog uploads are decoded and re-encoded with Sharp before storage. The upload applies EXIF orientation and removes embedded metadata such as GPS coordinates and camera details. Animated GIF and WebP retain their frames and timing. Processing is bounded to 64 million input pixels and a 10-second processing timeout. The storage key hashes the re-encoded bytes. Upload intent replay continues to identify the original request bytes. Existing objects and external URLs require a separate inventory before any cleanup.
+
+For staging verification, upload a synthetic catalog JPEG with orientation and GPS metadata, then check the downloaded object from the public media origin for correct orientation and removed metadata. Use a synthetic rental receipt to verify that the private bucket denies public access, the authorized Admin download serves `Cache-Control: private, no-store`, and an Admin session lacking evidence permission receives 403.
+
 Admins with `catalog.manage` can also make an existing image the product's primary image through `PATCH /api/v1/admin/products/:id/media/:mediaId/primary`. The shop, product and media association are checked inside a serializable transaction; the transaction clears the old primary flag before setting the selected image, preserving the one-primary-image database constraint.
 
 Each managed upload writes a fresh object key in the form

@@ -14,7 +14,12 @@ import {
   type ApplicationLoggerFactory,
 } from '@common/logging/application-logger.port';
 import { OBJECT_STORAGE_PORT, type ObjectStoragePort } from '@common/storage/object-storage.port';
-import { buildProductMediaKey, validateAndHashImage } from '@common/storage/storage-key.builder';
+import { sharp } from '@common/storage/sharp';
+import {
+  buildProductMediaKey,
+  computeContentHash,
+  validateAndHashImage,
+} from '@common/storage/storage-key.builder';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   CATALOG_PRODUCT_REPOSITORY,
@@ -28,6 +33,20 @@ import {
   InvalidCatalogInputError,
   ProductMediaUploadConflictError,
 } from './catalog-application.errors';
+
+async function normalizeProductImage(buffer: Buffer): Promise<Buffer> {
+  try {
+    // Keep animated frames and apply EXIF orientation before Sharp removes metadata.
+    return await sharp(buffer, { animated: true, limitInputPixels: 64_000_000 })
+      .autoOrient()
+      .timeout({ seconds: 10 })
+      .toBuffer();
+  } catch {
+    throw new InvalidCatalogInputError(
+      'Không thể xử lý ảnh sản phẩm. Hãy chọn ảnh hợp lệ hoặc nhỏ hơn.',
+    );
+  }
+}
 
 @Injectable()
 export class ProductMediaService {
@@ -132,19 +151,20 @@ export class ProductMediaService {
       intent = { scope, key, claimId: claim.claimId, completedAt: now };
     }
 
-    const storageKey = buildProductMediaKey({
-      shopCode: target.shopCode,
-      productCode: target.productCode,
-      contentHash: image.contentHash,
-      extension: image.extension,
-      generation: randomUUID(),
-    });
-
+    let storageKey: string | undefined;
     let media: ProductMediaRecord | null;
     try {
+      const body = await normalizeProductImage(file.buffer);
+      storageKey = buildProductMediaKey({
+        shopCode: target.shopCode,
+        productCode: target.productCode,
+        contentHash: computeContentHash(body),
+        extension: image.extension,
+        generation: randomUUID(),
+      });
       const stored = await this.storage.putObject({
         key: storageKey,
-        body: file.buffer,
+        body,
         contentType: image.mimeType,
       });
       media = await this.repository.addProductMedia(
@@ -155,7 +175,9 @@ export class ProductMediaService {
       );
       if (!media) throw new CatalogResourceNotFoundError('Không tìm thấy sản phẩm.');
     } catch (error) {
-      await this.cleanupUnreferencedProductMedia(user.shopId, productId, storageKey, 'upload');
+      if (storageKey) {
+        await this.cleanupUnreferencedProductMedia(user.shopId, productId, storageKey, 'upload');
+      }
       if (intent) {
         try {
           await this.repository.releaseProductMediaUpload(user.shopId, intent);

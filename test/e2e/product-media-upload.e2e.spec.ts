@@ -1,4 +1,5 @@
 import * as request from 'supertest';
+import { sharp } from '@common/storage/sharp';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { PrismaService } from '../../src/database/prisma/prisma.service';
@@ -62,7 +63,21 @@ describe('Admin product media upload HTTP flow', () => {
       permissions: ['catalog.manage'],
     };
     const token = generateTestAccessToken(principal);
-    const image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+    const image = await sharp({
+      create: { width: 4, height: 2, channels: 3, background: '#234567' },
+    })
+      .withExif({
+        IFD3: {
+          GPSLatitudeRef: 'N',
+          GPSLatitude: '10/1 0/1 0/1',
+          GPSLongitudeRef: 'E',
+          GPSLongitude: '105/1 0/1 0/1',
+        },
+      })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    expect((await sharp(image).metadata()).exif).toBeDefined();
     const put = jest
       .spyOn(storage, 'putObject')
       .mockImplementation((input) =>
@@ -90,9 +105,12 @@ describe('Admin product media upload HTTP flow', () => {
     expect(body.sortOrder).toBe(7);
     expect(body.storageKey).toMatch(/^shops\//);
     expect(body.url).toContain(body.storageKey);
-    expect(put).toHaveBeenCalledWith(
-      expect.objectContaining({ body: image, contentType: 'image/jpeg' }),
-    );
+    const uploaded = put.mock.calls[0]![0];
+    expect(uploaded.contentType).toBe('image/jpeg');
+    const metadata = await sharp(uploaded.body).metadata();
+    expect(metadata).toMatchObject({ format: 'jpeg', width: 2, height: 4 });
+    expect(metadata.exif).toBeUndefined();
+    expect(metadata.orientation).toBeUndefined();
     const stored = await prisma.productMedia.findFirstOrThrow({
       where: { productId: fixture.product.id },
     });

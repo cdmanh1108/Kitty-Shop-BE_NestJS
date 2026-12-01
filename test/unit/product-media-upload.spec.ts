@@ -8,7 +8,8 @@ import {
   CatalogResourceNotFoundError,
   InvalidCatalogInputError,
 } from '@modules/catalog/application/catalog-application.errors';
-import { validateAndHashImage, buildProductMediaKey } from '@common/storage/storage-key.builder';
+import { computeContentHash, buildProductMediaKey } from '@common/storage/storage-key.builder';
+import { sharp } from '@common/storage/sharp';
 
 describe('ProductMediaService', () => {
   const user: CurrentUser = {
@@ -19,7 +20,8 @@ describe('ProductMediaService', () => {
     fullName: 'Admin',
     permissions: ['catalog.manage'],
   };
-  const image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+  const pixels = { width: 4, height: 2, channels: 3 as const, background: '#234567' };
+  let image: Buffer;
   const mediaRecord: ProductMediaRecord = {
     id: 'media-1',
     shopId: user.shopId,
@@ -41,6 +43,7 @@ describe('ProductMediaService', () => {
   let cleanupLog: jest.MockedFunction<(message: unknown) => void>;
   let addMedia: jest.MockedFunction<CatalogProductRepository['addProductMedia']>;
   let claimUpload: jest.MockedFunction<CatalogProductRepository['claimProductMediaUpload']>;
+  let releaseUpload: jest.MockedFunction<CatalogProductRepository['releaseProductMediaUpload']>;
   let findTarget: jest.MockedFunction<CatalogProductRepository['findProductMediaUploadTarget']>;
   let countByKey: jest.MockedFunction<CatalogProductRepository['countProductMediaByStorageKey']>;
   let removeMedia: jest.MockedFunction<CatalogProductRepository['removeProductMedia']>;
@@ -48,9 +51,14 @@ describe('ProductMediaService', () => {
   let deleteObject: jest.MockedFunction<ObjectStoragePort['deleteObject']>;
   let service: ProductMediaService;
 
+  beforeAll(async () => {
+    image = await sharp({ create: pixels }).jpeg().toBuffer();
+  });
+
   beforeEach(() => {
     addMedia = jest.fn();
     claimUpload = jest.fn();
+    releaseUpload = jest.fn();
     findTarget = jest.fn().mockResolvedValue({ shopCode: 'Shop A', productCode: 'Dress 1' });
     countByKey = jest.fn().mockResolvedValue(0);
     removeMedia = jest.fn();
@@ -68,7 +76,7 @@ describe('ProductMediaService', () => {
       restoreProduct: jest.fn(),
       addProductMedia: addMedia,
       claimProductMediaUpload: claimUpload,
-      releaseProductMediaUpload: jest.fn(),
+      releaseProductMediaUpload: releaseUpload,
       setPrimaryProductMedia: jest.fn(),
       findProductMediaUploadTarget: findTarget,
       countProductMediaByStorageKey: countByKey,
@@ -132,13 +140,6 @@ describe('ProductMediaService', () => {
     expect(putObject).not.toHaveBeenCalled();
 
     findTarget.mockResolvedValueOnce({ shopCode: 'Shop A', productCode: 'Dress 1' });
-    const inspected = validateAndHashImage(image, 'image/jpeg');
-    const baseKey = buildProductMediaKey({
-      shopCode: 'Shop A',
-      productCode: 'Dress 1',
-      contentHash: inspected.contentHash,
-      extension: inspected.extension,
-    });
     const persistedMedia = {
       ...mediaRecord,
       altText: 'Front view',
@@ -148,14 +149,17 @@ describe('ProductMediaService', () => {
       file: { buffer: image, mimetype: 'image/jpeg' },
       altText: 'Front view',
     });
-    const key = putObject.mock.calls[0]![0].key;
+    const { key, body, contentType } = putObject.mock.calls[0]![0];
+    const baseKey = buildProductMediaKey({
+      shopCode: 'Shop A',
+      productCode: 'Dress 1',
+      contentHash: computeContentHash(Buffer.from(body)),
+      extension: 'jpg',
+    });
     expect(key.startsWith(baseKey.replace(/\.jpg$/, '-'))).toBe(true);
     expect(key.endsWith('.jpg')).toBe(true);
-    expect(putObject).toHaveBeenCalledWith({
-      key,
-      body: image,
-      contentType: 'image/jpeg',
-    });
+    expect(contentType).toBe('image/jpeg');
+    expect(await sharp(body).metadata()).toMatchObject({ format: 'jpeg', width: 4, height: 2 });
     expect(addMedia).toHaveBeenCalledWith(
       user.shopId,
       'product-1',
@@ -176,6 +180,42 @@ describe('ProductMediaService', () => {
       expect.objectContaining({ storageKey: persistedMedia.storageKey }),
     );
   });
+
+  it('rejects a truncated image, releasing the upload claim before any storage write', async () => {
+    claimUpload.mockResolvedValueOnce({ state: 'CLAIMED', claimId: 'claim-1' });
+    await expect(
+      service.uploadProductMedia(user, 'product-1', {
+        uploadIntentId: 'd0d40cbc-4d94-4892-96d8-e6f397811bb0',
+        file: { buffer: image.subarray(0, 8), mimetype: 'image/jpeg' },
+      }),
+    ).rejects.toBeInstanceOf(InvalidCatalogInputError);
+    expect(releaseUpload).toHaveBeenCalledWith(
+      user.shopId,
+      expect.objectContaining({ claimId: 'claim-1' }),
+    );
+    expect(putObject).not.toHaveBeenCalled();
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it.each(['gif', 'webp'] as const)(
+    'preserves frames and timing for %s uploads',
+    async (format) => {
+      const first = await sharp({ create: pixels }).png().toBuffer();
+      const second = await sharp({ create: { ...pixels, background: '#abcdef' } })
+        .png()
+        .toBuffer();
+      const animation = { delay: [110, 220], loop: 2 };
+      const animated = await sharp([first, second], { join: { animated: true } })
+        .toFormat(format, animation)
+        .toBuffer();
+      addMedia.mockResolvedValueOnce(mediaRecord);
+      await service.uploadProductMedia(user, 'product-1', {
+        file: { buffer: animated, mimetype: `image/${format}` },
+      });
+      const { body } = putObject.mock.calls[0]![0];
+      expect(await sharp(body).metadata()).toMatchObject({ format, pages: 2, ...animation });
+    },
+  );
 
   it('replays an acknowledged upload intent without writing another object', async () => {
     claimUpload.mockResolvedValueOnce({ state: 'COMPLETED', media: mediaRecord });
