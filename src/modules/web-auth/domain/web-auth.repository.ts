@@ -78,7 +78,7 @@ export interface WebRefreshTokenData {
   ipAddress?: string;
 }
 export type WebRefreshRotationResult =
-  | { outcome: 'ROTATED'; account: WebAccount }
+  | { outcome: 'ROTATED'; account: WebAccount; familyId: string }
   | { outcome: 'REUSED' | 'REJECTED' | 'CONCURRENT' };
 export interface WebAuthRepository {
   issueVerificationChallenge(request: ChallengeIssueRequest): Promise<ChallengeIssueResult>;
@@ -88,12 +88,17 @@ export interface WebAuthRepository {
   findChallenge(id: string): Promise<OtpChallenge | null>;
   verify(id: string, otpHash: string, now: Date, maxAttempts: number): Promise<VerifyResult>;
   findAccountById(id: string): Promise<WebAccount | null>;
+  findAccountForSession(accountId: string, familyId: string, now: Date): Promise<WebAccount | null>;
   updateProfile(
     id: string,
     input: { fullName: string; contactPhone: string },
   ): Promise<WebAccount | null>;
   createRefreshToken(
-    input: WebRefreshTokenData & { accountId: string; familyId: string },
+    input: WebRefreshTokenData & {
+      accountId: string;
+      familyId: string;
+      expectedPasswordHash: string;
+    },
   ): Promise<boolean>;
   rotateRefreshToken(
     tokenHash: string,

@@ -4,6 +4,10 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfiguration } from '@config/configuration';
 import { ClockModule } from '@common/clock/clock.module';
 import { WebAuthController } from './api/web-auth.controller';
+import { WebAccountSecurityController } from './api/web-account-security.controller';
+import { WebAccountSecurityService } from './application/web-account-security.service';
+import { WEB_ACCOUNT_SECURITY_REPOSITORY } from './domain/web-account-security.repository';
+import { PrismaWebAccountSecurityRepository } from './infrastructure/prisma-web-account-security.repository';
 import { AdminWebAccountController } from './api/admin-web-account.controller';
 import { AdminWebAccountService } from './application/admin-web-account.service';
 import { ADMIN_WEB_ACCOUNT_READER } from './domain/admin-web-account-reader';
@@ -34,11 +38,13 @@ import {
       }),
     }),
   ],
-  controllers: [WebAuthController, AdminWebAccountController],
+  controllers: [WebAuthController, WebAccountSecurityController, AdminWebAccountController],
   providers: [
     WebRegistrationService,
     WebSessionService,
     WebProfileService,
+    WebAccountSecurityService,
+    { provide: WEB_ACCOUNT_SECURITY_REPOSITORY, useClass: PrismaWebAccountSecurityRepository },
     AdminWebAccountService,
     { provide: ADMIN_WEB_ACCOUNT_READER, useClass: PrismaAdminWebAccountReader },
     WebAuthCookies,

@@ -1,0 +1,96 @@
+import { Injectable } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
+import { PrismaService } from '@database/prisma/prisma.service';
+import type {
+  PasswordResetChallenge,
+  WebAccountSecurityRepository,
+} from '../domain/web-account-security.repository';
+import { lockWebAccount, revokeWebSessions } from './web-session-persistence';
+
+@Injectable()
+export class PrismaWebAccountSecurityRepository implements WebAccountSecurityRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async issuePasswordReset(email: string, challenge: PasswordResetChallenge, now: Date) {
+    return this.prisma.$transaction(async (tx) => {
+      const account = await tx.webAccount.findUnique({ where: { email }, select: { id: true } });
+      if (!account) return false;
+      await lockWebAccount(tx, account.id);
+      const eligible = await tx.webAccount.findFirst({
+        where: { id: account.id, disabledAt: null, emailVerifiedAt: { not: null } },
+        select: { passwordReset: { select: { resendAvailableAt: true } } },
+      });
+      if (!eligible || (eligible.passwordReset && eligible.passwordReset.resendAvailableAt > now))
+        return false;
+      await tx.webPasswordReset.upsert({
+        where: { accountId: account.id },
+        create: { accountId: account.id, ...challenge },
+        update: { ...challenge, sentAt: null, attemptCount: 0 },
+      });
+      return true;
+    });
+  }
+
+  async markPasswordResetSent(id: string, now: Date) {
+    await this.prisma.webPasswordReset.updateMany({
+      where: { id, expiresAt: { gt: now } },
+      data: { sentAt: now },
+    });
+  }
+
+  findPasswordReset(email: string) {
+    return this.prisma.webPasswordReset.findFirst({
+      where: { account: { email, disabledAt: null, emailVerifiedAt: { not: null } } },
+      select: { id: true, accountId: true },
+    });
+  }
+
+  async completePasswordReset(
+    input: Parameters<WebAccountSecurityRepository['completePasswordReset']>[0],
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockWebAccount(tx, input.accountId);
+      const challenge = await tx.webPasswordReset.findFirst({
+        where: {
+          id: input.id,
+          accountId: input.accountId,
+          sentAt: { not: null },
+          expiresAt: { gt: input.now },
+          attemptCount: { lt: input.maxAttempts },
+          account: { disabledAt: null, emailVerifiedAt: { not: null } },
+        },
+      });
+      if (!challenge) return false;
+      if (
+        !timingSafeEqual(Buffer.from(challenge.otpHash, 'hex'), Buffer.from(input.otpHash, 'hex'))
+      ) {
+        await tx.webPasswordReset.update({
+          where: { id: input.id },
+          data: { attemptCount: { increment: 1 } },
+        });
+        return false;
+      }
+      await this.replacePassword(
+        tx,
+        input.accountId,
+        input.passwordHash,
+        input.now,
+        'PASSWORD_RESET',
+      );
+      return true;
+    });
+  }
+
+  private async replacePassword(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    passwordHash: string,
+    now: Date,
+    reason: string,
+  ) {
+    await tx.webAccount.update({ where: { id: accountId }, data: { passwordHash } });
+    await tx.webPasswordReset.deleteMany({ where: { accountId } });
+    await revokeWebSessions(tx, accountId, now, reason);
+  }
+}

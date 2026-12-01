@@ -48,6 +48,7 @@ model WebAccount {
   disabledAt            DateTime?               @map("disabled_at") @db.Timestamptz(6)
   createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   challenges            WebOtpChallenge[]
+  passwordReset         WebPasswordReset?
   refreshTokens         WebRefreshToken[]
   refreshTokenFamilies  WebRefreshTokenFamily[]
   carts                 Cart[]
@@ -58,6 +59,20 @@ model WebAccount {
   auditLogs             AuditLog[]
 
   @@map("web_accounts")
+}
+
+model WebPasswordReset {
+  accountId         String     @id @map("account_id") @db.Uuid
+  id                String     @unique @db.Uuid
+  otpHash           String     @map("otp_hash") @db.Char(64)
+  expiresAt         DateTime   @map("expires_at") @db.Timestamptz(6)
+  resendAvailableAt DateTime   @map("resend_available_at") @db.Timestamptz(6)
+  attemptCount      Int        @default(0) @map("attempt_count")
+  sentAt            DateTime?  @map("sent_at") @db.Timestamptz(6)
+  account           WebAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("web_password_resets")
 }
 
 model WebOtpChallenge {

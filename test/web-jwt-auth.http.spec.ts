@@ -13,7 +13,6 @@ import { WebAuthOriginGuard, WebJwtAuthGuard } from '../src/modules/web-auth/pub
 import { WebRegistrationService } from '../src/modules/web-auth/application/web-registration.service';
 import { WebSessionService } from '../src/modules/web-auth/application/web-session.service';
 import { WebProfileService } from '../src/modules/web-auth/application/web-profile.service';
-import type { Clock } from '../src/common/clock/clock';
 import type { AppConfiguration } from '../src/config/configuration';
 import type { WebAuthRepository } from '../src/modules/web-auth/domain/web-auth.repository';
 
@@ -28,16 +27,16 @@ describe('Web JWT authentication HTTP boundary', () => {
   let app: INestApplication;
   let server: Server;
   let jwt: JwtService;
-  let repository: Pick<WebAuthRepository, 'findAccountById'>;
+  let repository: Pick<WebAuthRepository, 'findAccountForSession'>;
   let errorLog: jest.SpyInstance;
 
   beforeAll(async () => {
     errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     jwt = new JwtService({ secret: 'web-test-signing-key-never-for-deployment' });
-    repository = { findAccountById: jest.fn() };
+    repository = { findAccountForSession: jest.fn() };
     const session = new WebSessionService(
       repository as WebAuthRepository,
-      {} as Clock,
+      { now: () => new Date('2030-01-01T00:00:00Z') },
       new ConfigService<AppConfiguration, true>(),
       jwt,
     );
@@ -89,9 +88,9 @@ describe('Web JWT authentication HTTP boundary', () => {
       'Cannot reach postgresql://user:secret@db.internal:5432/kitty',
       '6.19.3',
     );
-    repository.findAccountById = jest.fn().mockRejectedValueOnce(infrastructureError);
+    repository.findAccountForSession = jest.fn().mockRejectedValueOnce(infrastructureError);
     const accessToken = await jwt.signAsync(
-      { sub: accountId, surface: 'web' },
+      { sub: accountId, sid: '00000000-0000-4000-8000-000000000002', surface: 'web' },
       { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn: 900 },
     );
 

@@ -192,6 +192,7 @@ describe('Web authentication end-to-end', () => {
     const descendantCookie = setCookieValues(sequentialRefresh.headers['set-cookie'])
       .find((value) => value.startsWith('kitty_web_refresh='))!
       .split(';')[0]!;
+    await request(server).get('/api/v1/web/auth/me').set('Cookie', accessCookie).expect(200);
     await request(server)
       .post('/api/v1/web/auth/refresh')
       .set('Content-Type', 'application/json')
@@ -222,7 +223,7 @@ describe('Web authentication end-to-end', () => {
       .get('/api/v1/web/auth/me')
       .set('Cookie', `kitty_web_access=${adminJwt}`)
       .expect(401);
-    await request(server).get('/api/v1/web/auth/me').set('Cookie', accessCookie).expect(200);
+    await request(server).get('/api/v1/web/auth/me').set('Cookie', accessCookie).expect(401);
   });
 
   it('revokes the web refresh family when a consumed token is reused', async () => {

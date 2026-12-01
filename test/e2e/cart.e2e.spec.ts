@@ -1,7 +1,7 @@
 import * as request from 'supertest';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { webAccessCookie } from '../helpers/web-session';
 import { createTestApp } from '../helpers/test-app';
 import {
   connectTestDatabase,
@@ -50,11 +50,7 @@ describe('Account cart end-to-end', () => {
         emailVerifiedAt: new Date(),
       },
     });
-    const token = new JwtService({ secret: process.env.WEB_JWT_ACCESS_SECRET }).sign(
-      { sub: account.id, surface: 'web' },
-      { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn: 900 },
-    );
-    const cookie = `kitty_web_access=${token}`;
+    const cookie = await webAccessCookie(prisma, account.id);
     const other = await prisma.webAccount.create({
       data: {
         email: 'other-cart@example.test',
@@ -62,20 +58,17 @@ describe('Account cart end-to-end', () => {
         emailVerifiedAt: new Date(),
       },
     });
-    const otherToken = new JwtService({ secret: process.env.WEB_JWT_ACCESS_SECRET }).sign(
-      { sub: other.id, surface: 'web' },
-      { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn: 900 },
-    );
+    const otherCookie = await webAccessCookie(prisma, other.id);
     // Browser cookies switched to B while a draft still belongs to A. Reject
     // before both reads and writes, even when there was no preceding 401.
     await request(server)
       .get('/api/v1/web/cart')
-      .set('Cookie', `kitty_web_access=${otherToken}`)
+      .set('Cookie', otherCookie)
       .set('x-kitty-web-account-id', account.id)
       .expect(403);
     const rejected = await request(server)
       .put('/api/v1/web/cart')
-      .set('Cookie', `kitty_web_access=${otherToken}`)
+      .set('Cookie', otherCookie)
       .set('x-kitty-web-account-id', account.id)
       .send({ ...draft, version: 0 })
       .expect(403);

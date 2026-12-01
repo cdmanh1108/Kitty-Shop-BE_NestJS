@@ -77,7 +77,7 @@ describe('Web rental input validation HTTP boundary', () => {
 
     await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', webAccessCookie(account.id))
+      .set('Cookie', await webAccessCookie(prisma, account.id))
       .set('Idempotency-Key', 'invalid-web-input')
       .send(invalid)
       .expect(400);
@@ -107,7 +107,7 @@ describe('Web rental input validation HTTP boundary', () => {
 
     await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', webAccessCookie(account.id))
+      .set('Cookie', await webAccessCookie(prisma, account.id))
       .set('Idempotency-Key', 'mismatched-web-selection')
       .send({
         ...command(fixture.variant.id),

@@ -34,7 +34,12 @@ export class ResendVerificationCodeSender implements VerificationCodeSender {
     private readonly config: ConfigService<AppConfiguration, true>,
   ) {}
 
-  async send(destination: string, code: string, challengeId: string): Promise<void> {
+  async send(
+    destination: string,
+    code: string,
+    challengeId: string,
+    purpose?: 'password-reset',
+  ): Promise<void> {
     const settings = this.config.get('email', { infer: true });
     const ttlSeconds = this.config.get('webAuth', { infer: true }).otpTtlSeconds;
     const ttlLabel = formatTtl(ttlSeconds);
@@ -44,16 +49,19 @@ export class ResendVerificationCodeSender implements VerificationCodeSender {
       notice: 'Email được gửi tự động để bảo vệ tài khoản của bạn.',
     });
     const logoAttachment = readLogoAttachment();
+    const title = purpose === 'password-reset' ? 'Đặt lại mật khẩu' : 'Xác thực tài khoản của bạn';
     const payload: CreateEmailOptions = {
       from: `${settings.fromName} <${settings.fromAddress}>`,
       to: destination,
-      subject: 'Mã xác thực tài khoản Kitty',
-      text: renderVerificationText(code, ttlLabel, footer.text),
+      subject:
+        purpose === 'password-reset' ? 'Mã đặt lại mật khẩu KITTY' : 'Mã xác thực tài khoản Kitty',
+      text: renderVerificationText(code, ttlLabel, footer.text, title),
       html: renderVerificationHtml(
         escapedCode,
         escapeHtml(ttlLabel),
         Boolean(logoAttachment),
         footer.html,
+        title,
       ),
       ...(logoAttachment ? { attachments: [logoAttachment] } : {}),
     };
@@ -90,12 +98,17 @@ function readLogoAttachment(): NonNullable<CreateEmailOptions['attachments']>[nu
   }
 }
 
-function renderVerificationText(code: string, ttlLabel: string, footer: string): string {
+function renderVerificationText(
+  code: string,
+  ttlLabel: string,
+  footer: string,
+  title: string,
+): string {
   return [
-    'XÁC THỰC TÀI KHOẢN KITTY',
+    `${title.toUpperCase()} · KITTY`,
     '',
     'Xin chào,',
-    'Mã xác thực tài khoản của bạn là:',
+    'Mã xác thực của bạn là:',
     '',
     code,
     '',
@@ -111,6 +124,7 @@ function renderVerificationHtml(
   ttlLabel: string,
   hasLogo: boolean,
   footer: string,
+  title: string,
 ): string {
   const logo = hasLogo
     ? `<img src="cid:${LOGO_CONTENT_ID}" width="96" height="96" alt="${escapeHtml(shopEmailBrand.name)}" style="display:block;width:96px;height:96px;object-fit:contain;border:0;margin:0 auto 12px">`
@@ -133,7 +147,7 @@ function renderVerificationHtml(
           </td></tr>
           <tr><td class="email-card" style="background:#fff;border:1px solid #eadde2;border-radius:18px;padding:32px 28px 28px;box-shadow:0 8px 28px rgba(103,62,76,.07)">
             <div style="font-size:12px;line-height:18px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#a34865">Tài khoản KITTY</div>
-            <h1 style="margin:8px 0 12px;font-size:25px;line-height:32px;color:#30252a">Xác thực tài khoản của bạn</h1>
+            <h1 style="margin:8px 0 12px;font-size:25px;line-height:32px;color:#30252a">${escapeHtml(title)}</h1>
             <p style="margin:0 0 8px;font-size:15px;line-height:24px">Xin chào,</p>
             <p style="margin:0;font-size:15px;line-height:24px;color:#55464c">Nhập mã bên dưới để tiếp tục. Mã chỉ dùng một lần:</p>
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 16px">

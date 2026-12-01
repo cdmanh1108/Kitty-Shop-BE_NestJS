@@ -57,7 +57,7 @@ describe('Web order idempotency HTTP contract', () => {
       })),
     });
     const account = await createVerifiedWebAccount(prisma);
-    const cookie = webAccessCookie(account.id);
+    const cookie = await webAccessCookie(prisma, account.id);
     const base = command(f.variant.id, f.customer.phone);
     const body = {
       ...base,
@@ -121,7 +121,7 @@ describe('Web order idempotency HTTP contract', () => {
   it('requires a key and replays the completed response with no-store', async () => {
     const fixture = await rentalScenario(prisma);
     const account = await createVerifiedWebAccount(prisma);
-    const cookie = webAccessCookie(account.id);
+    const cookie = await webAccessCookie(prisma, account.id);
     const body = command(fixture.variant.id, fixture.customer.phone);
 
     const missing = await request(server)

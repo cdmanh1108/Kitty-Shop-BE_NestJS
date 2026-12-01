@@ -1,7 +1,7 @@
 import * as request from 'supertest';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { webAccessCookie } from '../helpers/web-session';
 import { createTestApp } from '../helpers/test-app';
 import {
   connectTestDatabase,
@@ -10,14 +10,6 @@ import {
 } from '../helpers/test-database';
 import type { PrismaService } from '../../src/database/prisma/prisma.service';
 import { createTestProductWithVariant, createTestShop } from '../fixtures/test-factories';
-
-function cookieFor(accountId: string): string {
-  const token = new JwtService({ secret: process.env.WEB_JWT_ACCESS_SECRET }).sign(
-    { sub: accountId, surface: 'web' },
-    { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn: 900 },
-  );
-  return `kitty_web_access=${token}`;
-}
 
 describe('Account favorites end-to-end', () => {
   let app: INestApplication;
@@ -53,8 +45,8 @@ describe('Account favorites end-to-end', () => {
         emailVerifiedAt: new Date(),
       },
     });
-    const firstCookie = cookieFor(first.id);
-    const secondCookie = cookieFor(second.id);
+    const firstCookie = await webAccessCookie(prisma, first.id);
+    const secondCookie = await webAccessCookie(prisma, second.id);
 
     await request(server).get('/api/v1/web/favorites').expect(401);
     await request(server)
@@ -115,7 +107,7 @@ describe('Account favorites end-to-end', () => {
         emailVerifiedAt: new Date(),
       },
     });
-    const cookie = cookieFor(account.id);
+    const cookie = await webAccessCookie(prisma, account.id);
     await prisma.favorite.createMany({
       data: [
         { accountId: account.id, productId: first.product.id },

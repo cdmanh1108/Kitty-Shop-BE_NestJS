@@ -10,6 +10,8 @@ import {
   webAuthRepository,
 } from './web-auth-test-fixtures';
 
+const familyId = 'f8f9cf96-b728-4fc6-9c4d-f089f61e8893';
+
 describe('WebSessionService', () => {
   it('normalizes email, verifies a password, and creates a hashed refresh session', async () => {
     const user = testAccount(await hash('right-password', 4));
@@ -43,7 +45,7 @@ describe('WebSessionService', () => {
         issuer: 'kitty-api',
         audience: 'kitty-web',
       }),
-    ).resolves.toMatchObject({ sub: user.id, surface: 'web' });
+    ).resolves.toMatchObject({ sub: user.id, sid: persisted?.familyId, surface: 'web' });
   });
 
   it('returns the same credential error for unknown email and wrong password', async () => {
@@ -82,7 +84,7 @@ describe('WebSessionService', () => {
     const user = testAccount('password-hash');
     const rotateRefreshToken: jest.MockedFunction<WebAuthRepository['rotateRefreshToken']> = jest
       .fn()
-      .mockResolvedValue({ outcome: 'ROTATED', account: user });
+      .mockResolvedValue({ outcome: 'ROTATED', account: user, familyId });
     const repo = webAuthRepository({ rotateRefreshToken });
     const session = sessionService(repo);
     const rawToken = 'a'.repeat(64);
@@ -121,13 +123,13 @@ describe('WebSessionService', () => {
     });
     await expect(
       sessionService(
-        webAuthRepository({ findAccountById: jest.fn().mockResolvedValue(unverified) }),
-      ).accountForAccessToken(unverified.id),
+        webAuthRepository({ findAccountForSession: jest.fn().mockResolvedValue(unverified) }),
+      ).accountForAccessToken(unverified.id, familyId),
     ).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
 
     const rotateRefreshToken: jest.MockedFunction<WebAuthRepository['rotateRefreshToken']> = jest
       .fn()
-      .mockResolvedValue({ outcome: 'ROTATED', account: unverified });
+      .mockResolvedValue({ outcome: 'ROTATED', account: unverified, familyId });
     await expect(
       sessionService(webAuthRepository({ rotateRefreshToken })).refresh('a'.repeat(64), {}),
     ).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });

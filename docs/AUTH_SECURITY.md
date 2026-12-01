@@ -153,3 +153,14 @@ including insertion failure propagation. They mock delegates: they are NOT a pro
 of PostgreSQL locking or rollback. PostgreSQL integration and E2E suites now additionally
 verify actual rotation concurrency, rollback, expiry and logout against a dedicated test
 database. See [TESTING.md](TESTING.md); no development DB is repurposed for destructive tests.
+
+## Web storefront password recovery and sessions
+
+- `POST /web/auth/forgot-password` accepts a normalized email and returns the same resend cooldown for every valid address. Eligible accounts receive an email OTP using the existing provider. Delivery runs after the response path and a missed delivery can be retried after the cooldown.
+- `POST /web/auth/reset-password` requires the email, one-time code and new password. The reset code hash is scoped to the current challenge and has an expiry and an attempt limit. A resend after the cooldown replaces the previous challenge. Successful use and the existing auth cleanup job remove reset records.
+- Access JWTs carry the refresh family ID in `sid`. On each authenticated Web request, the backend checks that the family belongs to the account and has a live refresh grant. Password replacement and logout prevent subsequent use of either credential. The existing Admin authentication surface is independent.
+
+Apply migration `202612010001_web_password_resets`, finish rolling out the backend, then
+publish the storefront. Already-issued Web access tokens without `sid` are renewed via the
+existing refresh flow if their refresh cookie is valid. Password recovery reuses the
+configured OTP and email provider settings.

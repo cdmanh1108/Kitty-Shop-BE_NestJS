@@ -38,15 +38,17 @@ export class WebSessionService {
     if (!account.emailVerifiedAt) webAuthError('EMAIL_NOT_VERIFIED');
 
     const refresh = this.prepareRefresh(context);
+    const familyId = randomUUID();
     if (
       !(await this.repository.createRefreshToken({
         ...refresh.data,
         accountId: account.id,
-        familyId: randomUUID(),
+        familyId,
+        expectedPasswordHash: account.passwordHash,
       }))
     )
       webAuthError('AUTH_REQUIRED');
-    return this.issueTokens(account, refresh.rawToken, refresh.data.expiresAt);
+    return this.issueTokens(account, familyId, refresh.rawToken, refresh.data.expiresAt);
   }
 
   async refresh(rawToken: string | undefined, context: WebSessionContext): Promise<WebTokenResult> {
@@ -63,7 +65,12 @@ export class WebSessionService {
       !rotation.account.emailVerifiedAt
     )
       webAuthError('AUTH_REQUIRED');
-    return this.issueTokens(rotation.account, replacement.rawToken, replacement.data.expiresAt);
+    return this.issueTokens(
+      rotation.account,
+      rotation.familyId,
+      replacement.rawToken,
+      replacement.data.expiresAt,
+    );
   }
 
   async logout(token: string | undefined): Promise<void> {
@@ -71,8 +78,12 @@ export class WebSessionService {
       await this.repository.revokeRefreshToken(this.tokenHash(token), this.clock.now());
   }
 
-  async accountForAccessToken(accountId: string): Promise<WebProfile> {
-    const account = await this.repository.findAccountById(accountId);
+  async accountForAccessToken(accountId: string, familyId: string): Promise<WebProfile> {
+    const account = await this.repository.findAccountForSession(
+      accountId,
+      familyId,
+      this.clock.now(),
+    );
     if (!account || account.disabledAt || !account.emailVerifiedAt) webAuthError('AUTH_REQUIRED');
     return this.profile(account);
   }
@@ -90,19 +101,20 @@ export class WebSessionService {
           this.config.get('webAuth', { infer: true }).refreshTokenTtlDays * 86_400_000,
       ),
       ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
+      userAgent: context.userAgent?.slice(0, 512),
     };
     return { rawToken, data };
   }
 
   private async issueTokens(
     account: WebAccount,
+    familyId: string,
     refreshToken: string,
     refreshExpiresAt: Date,
   ): Promise<WebTokenResult> {
     const settings = this.config.get('webAuth', { infer: true });
     const accessToken = await this.jwt.signAsync(
-      { sub: account.id, surface: 'web' },
+      { sub: account.id, sid: familyId, surface: 'web' },
       {
         algorithm: 'HS256',
         issuer: 'kitty-api',

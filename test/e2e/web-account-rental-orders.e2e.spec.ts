@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { webAccessCookie } from '../helpers/web-session';
 import type { Prisma } from '@prisma/client';
 import type { RentalOrderSource } from '@prisma/client';
 import type { Server } from 'node:http';
@@ -51,14 +51,6 @@ function responseRecord(text: string): Record<string, unknown> {
     throw new Error('Expected an object response body');
   }
   return value as Record<string, unknown>;
-}
-
-function accessCookie(accountId: string): string {
-  const token = new JwtService({ secret: process.env.WEB_JWT_ACCESS_SECRET }).sign(
-    { sub: accountId, surface: 'web' },
-    { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn: 900 },
-  );
-  return `kitty_web_access=${token}`;
 }
 
 describe('Web account rental orders', () => {
@@ -205,7 +197,7 @@ describe('Web account rental orders', () => {
 
     const response = await request(server)
       .get('/api/v1/web/account/rental-orders?page=1&limit=1')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(200);
 
     expect(response.body).toMatchObject({
@@ -216,7 +208,7 @@ describe('Web account rental orders', () => {
 
     const secondPage = await request(server)
       .get('/api/v1/web/account/rental-orders?page=2&limit=1')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(200);
     expect(rentalOrderListResponse(secondPage.text).items).toEqual(
       expect.arrayContaining([
@@ -226,7 +218,7 @@ describe('Web account rental orders', () => {
 
     const filtered = await request(server)
       .get('/api/v1/web/account/rental-orders?status=ACTIVE')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(200);
     const filteredBody = rentalOrderListResponse(filtered.text);
     expect(filteredBody.meta.total).toBe(1);
@@ -243,11 +235,11 @@ describe('Web account rental orders', () => {
 
     await request(server)
       .get('/api/v1/web/account/rental-orders?status=NOT_A_STATUS')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(400);
     await request(server)
       .get('/api/v1/web/account/rental-orders?page=0&limit=101')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(400);
   });
 
@@ -276,7 +268,7 @@ describe('Web account rental orders', () => {
 
     const response = await request(server)
       .get(`/api/v1/web/account/rental-orders/${order.orderNumber}`)
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(200);
 
     expect(response.body).toMatchObject({
@@ -315,7 +307,7 @@ describe('Web account rental orders', () => {
     ]) {
       await request(server)
         .get(`/api/v1/web/account/rental-orders/${orderCode}`)
-        .set('Cookie', accessCookie(owner.id))
+        .set('Cookie', await webAccessCookie(prisma, owner.id))
         .expect(404)
         .expect((result) => {
           expect(result.body).not.toHaveProperty('orderCode');
@@ -332,7 +324,7 @@ describe('Web account rental orders', () => {
 
     const response = await request(server)
       .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(200);
 
     expect(response.headers['cache-control']).toBe('private, no-store');
@@ -389,7 +381,7 @@ describe('Web account rental orders', () => {
     for (const order of [foreign, ownerless, offline]) {
       await request(server)
         .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-        .set('Cookie', accessCookie(owner.id))
+        .set('Cookie', await webAccessCookie(prisma, owner.id))
         .expect(404);
       await expect(
         prisma.rentalOrder.findUniqueOrThrow({ where: { id: order.id } }),
@@ -410,11 +402,11 @@ describe('Web account rental orders', () => {
       .expect(401);
     await request(server)
       .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-      .set('Cookie', `${accessCookie(owner.id)}tampered`)
+      .set('Cookie', `${await webAccessCookie(prisma, owner.id)}tampered`)
       .expect(401);
     await request(server)
       .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .set('Origin', 'https://untrusted.example')
       .expect(403)
       .expect((result) => expect(responseRecord(result.text).code).toBe('AUTH_ORIGIN_REJECTED'));
@@ -429,7 +421,7 @@ describe('Web account rental orders', () => {
 
       await request(server)
         .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-        .set('Cookie', accessCookie(owner.id))
+        .set('Cookie', await webAccessCookie(prisma, owner.id))
         .expect(409)
         .expect((result) =>
           expect(responseRecord(result.text).code).toBe('WEB_ORDER_CANNOT_BE_CANCELLED'),
@@ -465,7 +457,7 @@ describe('Web account rental orders', () => {
 
     await request(server)
       .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .expect(409)
       .expect((result) =>
         expect(responseRecord(result.text).code).toBe('WEB_ORDER_PAYMENT_PREVENTS_CANCELLATION'),
@@ -494,10 +486,10 @@ describe('Web account rental orders', () => {
     const responses = await Promise.all([
       request(server)
         .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-        .set('Cookie', accessCookie(owner.id)),
+        .set('Cookie', await webAccessCookie(prisma, owner.id)),
       request(server)
         .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-        .set('Cookie', accessCookie(owner.id)),
+        .set('Cookie', await webAccessCookie(prisma, owner.id)),
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
     await expect(
@@ -517,7 +509,7 @@ describe('Web account rental orders', () => {
     const [cancellation, payment] = await Promise.allSettled([
       request(server)
         .post(`/api/v1/web/account/rental-orders/${order.orderNumber}/cancel`)
-        .set('Cookie', accessCookie(owner.id)),
+        .set('Cookie', await webAccessCookie(prisma, owner.id)),
       finance.createPayment({
         shopId: fixture.shop.id,
         orderId: order.id,

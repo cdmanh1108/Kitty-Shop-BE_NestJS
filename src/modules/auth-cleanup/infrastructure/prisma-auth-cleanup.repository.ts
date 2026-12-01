@@ -33,11 +33,18 @@ export class PrismaAuthCleanupRepository implements AuthCleanupRepository {
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED
       `;
-      if (candidates.length === 0) return 0;
       const deleted = await tx.webOtpChallenge.deleteMany({
         where: { id: { in: candidates.map((candidate) => candidate.id) } },
       });
-      return deleted.count;
+      const deletedResets = await tx.$executeRaw`
+        DELETE FROM "web_password_resets"
+        WHERE id IN (
+          SELECT id FROM "web_password_resets"
+          WHERE "expires_at" <= ${cutoff}
+          ORDER BY "expires_at", id LIMIT ${limit} FOR UPDATE SKIP LOCKED
+        )
+      `;
+      return deleted.count + deletedResets;
     });
   }
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@database/prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { timingSafeEqual } from 'node:crypto';
+import { activeWebSession, lockWebAccount, revokeWebSessions } from './web-session-persistence';
 import {
   type WebAuthRepository,
   type NewChallenge,
@@ -213,6 +214,13 @@ export class PrismaWebAuthRepository implements WebAuthRepository {
   findAccountById(id: string) {
     return this.prisma.webAccount.findUnique({ where: { id } });
   }
+  async findAccountForSession(accountId: string, familyId: string, now: Date) {
+    const session = await this.prisma.webRefreshTokenFamily.findFirst({
+      where: { accountId, id: familyId, ...activeWebSession(now) },
+      select: { account: true },
+    });
+    return session?.account ?? null;
+  }
   async updateProfile(id: string, input: { fullName: string; contactPhone: string }) {
     const accounts = await this.prisma.webAccount.updateManyAndReturn({
       where: { id, disabledAt: null, emailVerifiedAt: { not: null } },
@@ -268,13 +276,20 @@ export class PrismaWebAuthRepository implements WebAuthRepository {
       return { verified: true };
     });
   }
-  async createRefreshToken(
-    input: WebRefreshTokenData & { accountId: string; familyId: string },
-  ): Promise<boolean> {
+  async createRefreshToken({
+    expectedPasswordHash,
+    ...input
+  }: Parameters<WebAuthRepository['createRefreshToken']>[0]): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM web_accounts WHERE id = ${input.accountId}::uuid FOR UPDATE`;
+      await lockWebAccount(tx, input.accountId);
       const account = await tx.webAccount.findUnique({ where: { id: input.accountId } });
-      if (!account || !account.emailVerifiedAt || account.disabledAt) return false;
+      if (
+        !account ||
+        !account.emailVerifiedAt ||
+        account.disabledAt ||
+        account.passwordHash !== expectedPasswordHash
+      )
+        return false;
       await tx.webRefreshTokenFamily.create({
         data: { id: input.familyId, accountId: input.accountId },
       });
@@ -286,6 +301,12 @@ export class PrismaWebAuthRepository implements WebAuthRepository {
     try {
       return await this.prisma.$transaction(
         async (tx: Prisma.TransactionClient) => {
+          const owner = await tx.webRefreshToken.findUnique({
+            where: { tokenHash },
+            select: { accountId: true },
+          });
+          if (!owner) return { outcome: 'REJECTED' } as const;
+          await lockWebAccount(tx, owner.accountId);
           const locked = await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM web_refresh_tokens WHERE token_hash = ${tokenHash} FOR UPDATE
         `;
@@ -331,7 +352,7 @@ export class PrismaWebAuthRepository implements WebAuthRepository {
               parentTokenId: token.id,
             },
           });
-          return { outcome: 'ROTATED', account: token.account } as const;
+          return { outcome: 'ROTATED', account: token.account, familyId: token.familyId } as const;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
@@ -341,9 +362,14 @@ export class PrismaWebAuthRepository implements WebAuthRepository {
     }
   }
   async revokeRefreshToken(tokenHash: string, now: Date) {
-    await this.prisma.webRefreshToken.updateMany({
-      where: { tokenHash, revokedAt: null },
-      data: { revokedAt: now, revocationReason: 'LOGOUT' },
+    await this.prisma.$transaction(async (tx) => {
+      const token = await tx.webRefreshToken.findUnique({
+        where: { tokenHash },
+        select: { accountId: true, familyId: true },
+      });
+      if (!token) return;
+      await lockWebAccount(tx, token.accountId);
+      await revokeWebSessions(tx, token.accountId, now, 'LOGOUT', token.familyId);
     });
   }
 }

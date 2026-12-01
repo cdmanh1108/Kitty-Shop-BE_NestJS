@@ -1,6 +1,6 @@
 import { checkoutQuoteFixture } from '../fixtures/rental-quote.fixture';
 import type { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { webAccessCookie } from '../helpers/web-session';
 import type { Server } from 'node:http';
 import * as request from 'supertest';
 import type { PrismaService } from '../../src/database/prisma/prisma.service';
@@ -11,14 +11,6 @@ import {
   resetTestDatabase,
 } from '../helpers/test-database';
 import { createTestApp } from '../helpers/test-app';
-
-function accessCookie(accountId: string, expiresIn = 900, tokenMarker?: string): string {
-  const token = new JwtService({ secret: process.env.WEB_JWT_ACCESS_SECRET }).sign(
-    { sub: accountId, surface: 'web', tokenMarker },
-    { algorithm: 'HS256', issuer: 'kitty-api', audience: 'kitty-web', expiresIn },
-  );
-  return `kitty_web_access=${token}`;
-}
 
 function checkoutRequest(variantId: string, phone: string) {
   return {
@@ -73,7 +65,7 @@ describe('Web rental checkout ownership', () => {
     });
     const response = await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(account.id))
+      .set('Cookie', await webAccessCookie(prisma, account.id))
       .set('Idempotency-Key', 'authenticated-owner-checkout')
       .send(checkoutRequest(fixture.variant.id, fixture.customer.phone))
       .expect(201);
@@ -110,7 +102,7 @@ describe('Web rental checkout ownership', () => {
 
     await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(owner.id))
+      .set('Cookie', await webAccessCookie(prisma, owner.id))
       .set('Idempotency-Key', 'ownership-spoof-checkout')
       .send({
         ...checkoutRequest(fixture.variant.id, fixture.customer.phone),
@@ -146,7 +138,7 @@ describe('Web rental checkout ownership', () => {
 
     await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(account.id, -1))
+      .set('Cookie', await webAccessCookie(prisma, account.id, -1))
       .set('Idempotency-Key', 'expired-auth-checkout')
       .send(checkoutRequest(fixture.variant.id, fixture.customer.phone))
       .expect(401);
@@ -175,13 +167,13 @@ describe('Web rental checkout ownership', () => {
 
     const created = await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(first.id, 900, 'before-refresh'))
+      .set('Cookie', await webAccessCookie(prisma, first.id, 900, 'before-refresh'))
       .set('Idempotency-Key', key)
       .send(body)
       .expect(201);
     const replay = await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(first.id, 900, 'after-refresh'))
+      .set('Cookie', await webAccessCookie(prisma, first.id, 900, 'after-refresh'))
       .set('Idempotency-Key', key)
       .send(body)
       .expect(201);
@@ -190,7 +182,7 @@ describe('Web rental checkout ownership', () => {
 
     await request(server)
       .post('/api/v1/web/rental-orders')
-      .set('Cookie', accessCookie(second.id))
+      .set('Cookie', await webAccessCookie(prisma, second.id))
       .set('Idempotency-Key', key)
       .send(body)
       .expect(409)

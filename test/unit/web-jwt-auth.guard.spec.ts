@@ -14,8 +14,10 @@ import type { WebAuthCookies } from '../../src/modules/web-auth/api/web-auth-coo
 import type { AppConfiguration } from '../../src/config/configuration';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
+const sessionId = '00000000-0000-4000-8000-000000000002';
 const profile: WebAuthPrincipal = {
   id: accountId,
+  sessionId,
   email: 'user@example.test',
   emailVerifiedAt: new Date('2026-09-22T00:00:00Z'),
   createdAt: new Date('2026-09-20T00:00:00Z'),
@@ -44,7 +46,7 @@ function setup(
   } = {},
 ) {
   const token = 'token' in options ? options.token : 'valid-access-token';
-  const payload = options.payload ?? { sub: accountId, surface: 'web' };
+  const payload = options.payload ?? { sub: accountId, sid: sessionId, surface: 'web' };
   const accountForAccessToken =
     options.accountForAccessToken ?? jest.fn().mockResolvedValue(profile);
   const request = { headers: {} } as WebAuthRequest;
@@ -123,7 +125,7 @@ describe('WebJwtAuthGuard', () => {
     const { guard, request, accountForAccessToken } = setup();
 
     await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
-    expect(accountForAccessToken).toHaveBeenCalledWith(accountId);
+    expect(accountForAccessToken).toHaveBeenCalledWith(accountId, sessionId);
     expect(request.webUser).toEqual(profile);
   });
 });
