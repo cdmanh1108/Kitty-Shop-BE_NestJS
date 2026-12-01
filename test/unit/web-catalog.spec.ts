@@ -11,6 +11,7 @@ import type {
   StorefrontSelectionResolution,
 } from '../../src/modules/catalog/domain/catalog.models';
 import type { ShopResolver } from '@common/shop-context/shop-resolver';
+import { rentalPolicies } from '../fixtures/rental-policy.fixture';
 
 describe('Web Catalog Presenters, Service and Controller', () => {
   describe('WebCatalogMapper.toCategory & toCategoryList', () => {
@@ -247,7 +248,14 @@ describe('Web Catalog Presenters, Service and Controller', () => {
         findStorefrontProductBySlug: jest.fn(),
         resolveStorefrontSelections: jest.fn(),
       };
-      service = new WebCatalogService(mockRepo as unknown as StorefrontCatalogRepository);
+      const repository: StorefrontCatalogRepository = {
+        ...mockRepo,
+        listStorefrontFilters: jest.fn(),
+        listStorefrontProductsByIds: jest.fn(),
+      };
+      service = new WebCatalogService(repository, rentalPolicies, {
+        now: () => new Date('2030-01-01T00:00:30Z'),
+      });
     });
 
     it('returns categories from repository', async () => {

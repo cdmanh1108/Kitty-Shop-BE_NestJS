@@ -56,6 +56,7 @@ export const WebCatalogMapper = {
    */
   toProductListItem(product: StorefrontProductItem): WebProductListItemDto {
     return {
+      ...(product.matchingVariantId ? { matchingVariantId: product.matchingVariantId } : {}),
       id: product.id,
       code: product.code,
       allowFreeAccessory: product.allowFreeAccessory,

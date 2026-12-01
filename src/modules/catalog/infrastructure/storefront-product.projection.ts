@@ -57,6 +57,7 @@ export const storefrontProductSelect = {
   variants: {
     where: storefrontVariantBaseWhere(),
     select: {
+      id: true,
       size: { select: { name: true } },
       color: { select: { name: true } },
     },

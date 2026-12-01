@@ -930,7 +930,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebProductListResDto"
+                  "$ref": "#/components/schemas/FavoriteProductListResDto"
                 }
               }
             }
@@ -1092,6 +1092,26 @@
       "get": {
         "operationId": "getWebProducts",
         "parameters": [
+          {
+            "name": "pickupDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "example": "2026-12-12T09:00:00+07:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "returnDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "example": "2026-12-13T09:00:00+07:00",
+              "type": "string"
+            }
+          },
           {
             "name": "allowFreeAccessory",
             "required": false,
@@ -2371,17 +2391,17 @@
           "total"
         ]
       },
-      "WebProductListResDto": {
+      "FavoriteProductListResDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WebProductListItemDto"
+              "$ref": "#/components/schemas/FavoriteProductListItemDto"
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/WebPaginationMetaDto"
+            "$ref": "#/components/schemas/FavoriteProductsPaginationMetaDto"
           }
         },
         "required": [
@@ -2452,6 +2472,24 @@
           "slug",
           "parentId",
           "sortOrder"
+        ]
+      },
+      "WebProductListResDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebProductListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WebPaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
         ]
       },
       "WebCatalogFiltersResDto": {
@@ -3197,9 +3235,123 @@
           "quantity"
         ]
       },
+      "FavoriteProductListItemDto": {
+        "type": "object",
+        "properties": {
+          "freeAccessoryLimit": {
+            "type": "number",
+            "minimum": 0,
+            "default": 1
+          },
+          "rentalPriceOverride": {
+            "type": "number",
+            "nullable": true
+          },
+          "rentalPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "allowFreeAccessory": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "example": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "code": {
+            "type": "string",
+            "example": "SP-001"
+          },
+          "slug": {
+            "type": "string",
+            "example": "dam-da-hoi-trang"
+          },
+          "name": {
+            "type": "string",
+            "example": "Đầm dạ hội trắng lụa cao cấp"
+          },
+          "categoryId": {
+            "type": "string",
+            "example": "b6e82c18-9717-484d-a915-c26663f721d6"
+          },
+          "categoryName": {
+            "type": "string",
+            "example": "Váy thiết kế"
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "https://images.unsplash.com/photo-1"
+          },
+          "size": {
+            "type": "string",
+            "example": "S"
+          },
+          "color": {
+            "type": "string",
+            "example": "Trắng"
+          },
+          "depositAmount": {
+            "type": "number",
+            "example": 500000,
+            "description": "Tiền cọc dự kiến (VND)"
+          },
+          "isRentable": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "freeAccessoryLimit",
+          "rentalPriceOverride",
+          "rentalPrice",
+          "id",
+          "code",
+          "slug",
+          "name",
+          "categoryId",
+          "categoryName",
+          "imageUrl",
+          "size",
+          "color",
+          "depositAmount",
+          "isRentable"
+        ]
+      },
+      "FavoriteProductsPaginationMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 45
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
       "WebProductListItemDto": {
         "type": "object",
         "properties": {
+          "matchingVariantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Phân loại còn đồ phù hợp với bộ lọc ngày giờ, size và màu."
+          },
           "freeAccessoryLimit": {
             "type": "number",
             "minimum": 0,

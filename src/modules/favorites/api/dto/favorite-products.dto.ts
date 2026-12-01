@@ -1,6 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-@ApiSchema({ name: 'WebProductListItemDto' })
 export class FavoriteProductListItemDto {
   @ApiProperty({ type: Number, minimum: 0, default: 1 }) freeAccessoryLimit!: number;
   @ApiProperty({ type: Number, nullable: true }) rentalPriceOverride!: number | null;
@@ -42,7 +41,6 @@ export class FavoriteProductListItemDto {
   isRentable!: boolean;
 }
 
-@ApiSchema({ name: 'WebPaginationMetaDto' })
 export class FavoriteProductsPaginationMetaDto {
   @ApiProperty({ example: 1 })
   page!: number;
@@ -57,7 +55,6 @@ export class FavoriteProductsPaginationMetaDto {
   totalPages!: number;
 }
 
-@ApiSchema({ name: 'WebProductListResDto' })
 export class FavoriteProductListResDto {
   @ApiProperty({ type: [FavoriteProductListItemDto] })
   items!: FavoriteProductListItemDto[];

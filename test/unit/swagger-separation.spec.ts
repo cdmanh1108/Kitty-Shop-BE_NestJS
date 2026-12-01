@@ -160,8 +160,14 @@ describe('OpenAPI Separation & Production Contract Specification', () => {
       expect(schemas).toContain('ErrorResDto');
 
       expect(JSON.stringify(webDoc.paths['/web/favorites']?.get?.responses['200'])).toContain(
+        '#/components/schemas/FavoriteProductListResDto',
+      );
+      expect(JSON.stringify(webDoc.paths['/web/products']?.get?.responses['200'])).toContain(
         '#/components/schemas/WebProductListResDto',
       );
+      expect(webDoc.components?.schemas?.WebProductListItemDto).toMatchObject({
+        properties: { matchingVariantId: { type: 'string', format: 'uuid' } },
+      });
       expect(JSON.stringify(webDoc.components?.schemas?.WebProductListItemDto)).not.toContain(
         'rentalPrices',
       );

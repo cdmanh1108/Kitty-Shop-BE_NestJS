@@ -265,6 +265,7 @@ export interface StorefrontProductVariant {
 }
 
 export interface StorefrontProductItem {
+  matchingVariantId?: string;
   rentalPriceOverride: number | null;
   rentalPrice: number;
   freeAccessoryLimit: number;
@@ -307,6 +308,7 @@ export interface StorefrontProductDetails {
 export type StorefrontProductPage = PaginatedResult<StorefrontProductItem>;
 
 export interface StorefrontProductListCriteria {
+  period?: { from: Date; until: Date };
   allowFreeAccessory?: boolean;
   shopId: string;
   page: number;

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -57,6 +58,12 @@ export class WebProductVariantSummaryDto {
 }
 
 export class WebProductListItemDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Phân loại còn đồ phù hợp với bộ lọc ngày giờ, size và màu.',
+  })
+  matchingVariantId?: string;
+
   @ApiProperty({ type: Number, minimum: 0, default: 1 }) freeAccessoryLimit!: number;
   @ApiProperty({ type: Number, nullable: true }) rentalPriceOverride!: number | null;
   @ApiProperty({ type: Number, minimum: 0 }) rentalPrice!: number;
@@ -170,6 +177,18 @@ export class WebProductListResDto {
 }
 
 export class WebProductListQueryDto {
+  @ApiPropertyOptional({ format: 'date-time', example: '2026-12-12T09:00:00+07:00' })
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsDateString({ strict: true }, { message: 'Ngày giờ nhận chưa hợp lệ.' })
+  @MaxLength(40)
+  pickupDate?: string;
+
+  @ApiPropertyOptional({ format: 'date-time', example: '2026-12-13T09:00:00+07:00' })
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsDateString({ strict: true }, { message: 'Ngày giờ trả chưa hợp lệ.' })
+  @MaxLength(40)
+  returnDate?: string;
+
   @ApiPropertyOptional({
     type: Boolean,
     description: 'Cho phép chọn thuê kèm miễn phí trong hạn mức của đơn.',
