@@ -46,7 +46,7 @@ export class ProductService {
   async getProduct(user: CurrentUser, id: string) {
     const product = await this.repository.findProduct(user.shopId, id);
     if (!product) throw new CatalogResourceNotFoundError('Không tìm thấy sản phẩm.');
-    return (await this.repository.findProduct(user.shopId, product.id)) ?? product;
+    return product;
   }
 
   async createProduct(user: CurrentUser, input: CreateProductInput) {

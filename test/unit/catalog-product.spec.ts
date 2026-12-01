@@ -3,6 +3,7 @@ import type { AuditPort } from '@modules/audit/domain/audit.port';
 import type { CurrentUser } from '@common/types/current-user';
 import type {
   CreateProductResult,
+  ProductDetails,
   ProductVariantDetails,
   ProductVariantMutationResult,
   UpdateProductResult,
@@ -27,6 +28,7 @@ describe('ProductService', () => {
   let audit: AuditPort;
   let service: ProductService;
 
+  let findProductMock: jest.MockedFunction<CatalogProductRepository['findProduct']>;
   let createProductMock: jest.MockedFunction<CatalogProductRepository['createProduct']>;
   let updateProductMock: jest.MockedFunction<CatalogProductRepository['updateProduct']>;
   let archiveProductMock: jest.MockedFunction<CatalogProductRepository['archiveProduct']>;
@@ -53,6 +55,7 @@ describe('ProductService', () => {
   };
 
   beforeEach(() => {
+    findProductMock = jest.fn();
     createProductMock = jest.fn();
     updateProductMock = jest.fn();
     archiveProductMock = jest.fn();
@@ -65,7 +68,7 @@ describe('ProductService', () => {
     repository = {
       lookupProducts: jest.fn(),
       listProducts: jest.fn(),
-      findProduct: jest.fn(),
+      findProduct: findProductMock,
       createProduct: createProductMock,
       addVariant: jest.fn(),
       updateProductVariant: updateProductVariantMock,
@@ -87,6 +90,47 @@ describe('ProductService', () => {
     };
     invalidateCache = jest.fn().mockResolvedValue(undefined);
     service = new ProductService(repository, audit, { invalidate: invalidateCache });
+  });
+
+  describe('getProduct', () => {
+    it('returns the product from one shop-scoped read', async () => {
+      const product: NonNullable<ProductDetails> = {
+        id: 'prod-1',
+        code: 'DRESS-01',
+        name: 'Váy Công Chúa',
+        categoryId: 'cat-1',
+        description: null,
+        rentalPriceOverride: null,
+        defaultDepositAmount: new Prisma.Decimal(0),
+        replacementValue: null,
+        facebookPostUrl: null,
+        status: 'ACTIVE',
+        isRentable: true,
+        isPublic: true,
+        allowFreeAccessory: false,
+        freeAccessoryLimit: 1,
+        createdAt: new Date('2026-11-28T00:00:00Z'),
+        updatedAt: new Date('2026-11-28T00:00:00Z'),
+        category: { id: 'cat-1', code: 'VAY', name: 'Váy', status: 'ACTIVE' },
+        media: [],
+        variants: [],
+      };
+      findProductMock.mockResolvedValue(product);
+
+      await expect(service.getProduct(mockUser, product.id)).resolves.toBe(product);
+      expect(findProductMock).toHaveBeenCalledTimes(1);
+      expect(findProductMock).toHaveBeenCalledWith(mockUser.shopId, product.id);
+    });
+
+    it('reports a missing product within the current shop', async () => {
+      findProductMock.mockResolvedValue(null);
+
+      await expect(service.getProduct(mockUser, 'missing')).rejects.toBeInstanceOf(
+        CatalogResourceNotFoundError,
+      );
+      expect(findProductMock).toHaveBeenCalledTimes(1);
+      expect(findProductMock).toHaveBeenCalledWith(mockUser.shopId, 'missing');
+    });
   });
 
   describe('createProduct', () => {
