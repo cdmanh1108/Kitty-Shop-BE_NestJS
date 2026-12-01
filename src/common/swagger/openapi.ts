@@ -214,25 +214,3 @@ export function createWebOpenApiDocument(
     includeAuth: true,
   });
 }
-
-export function createSystemOpenApiDocument(
-  app: INestApplication,
-  options: OpenApiOptions,
-): OpenAPIObject {
-  const baseDoc = createBaseOpenApiDocument(app, options);
-  return filterOpenApiDocument(baseDoc, {
-    surface: 'system',
-    meta: {
-      title: `${options.appName} - System API`,
-      description: 'System health, liveness, and infrastructure probes.',
-    },
-    includeAuth: false,
-  });
-}
-
-export function createOpenApiDocument(
-  app: INestApplication,
-  options: OpenApiOptions,
-): OpenAPIObject {
-  return createAdminOpenApiDocument(app, options);
-}
