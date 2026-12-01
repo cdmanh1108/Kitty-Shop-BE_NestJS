@@ -110,6 +110,26 @@ export class WebAccountSecurityService {
       webAuthError('AUTH_REQUIRED');
   }
 
+  async listSessions(accountId: string, sessionId: string) {
+    const sessions = await this.security.listSessions(accountId, this.clock.now());
+    return sessions.map(({ id, userAgent, createdAt, refreshedAt, expiresAt }) => ({
+      id,
+      device: describeDevice(userAgent),
+      current: id === sessionId,
+      createdAt: createdAt.toISOString(),
+      refreshedAt: refreshedAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    }));
+  }
+
+  async revokeSessions(accountId: string, sessionId: string, targetSessionId?: string) {
+    if (targetSessionId === sessionId) webAuthError('USE_CURRENT_SESSION_LOGOUT');
+    if (
+      !(await this.security.revokeSessions(accountId, sessionId, this.clock.now(), targetSessionId))
+    )
+      webAuthError('AUTH_REQUIRED');
+  }
+
   private async deliverPasswordReset(email: string, code: string, id: string) {
     try {
       // Provider latency and rejection must not reveal whether the email belongs to an account.
@@ -126,4 +146,27 @@ export class WebAccountSecurityService {
       .update(`web-password-reset:${id}:${code}`)
       .digest('hex');
   }
+}
+
+function describeDevice(userAgent: string | null) {
+  const agent = userAgent ?? '';
+  const browser = [
+    [/Edg(?:e|A|iOS)?\//, 'Edge'],
+    [/Firefox\/|FxiOS\//, 'Firefox'],
+    [/SamsungBrowser\//, 'Samsung Internet'],
+    [/Chrome\/|CriOS\//, 'Chrome'],
+    [/Safari\//, 'Safari'],
+  ] as const;
+  const platforms = [
+    [/iPad|iPhone|iPod/, 'iOS'],
+    [/Android/, 'Android'],
+    [/Windows/, 'Windows'],
+    [/Macintosh|Mac OS/, 'macOS'],
+    [/Linux/, 'Linux'],
+  ] as const;
+  const labels = [
+    browser.find(([pattern]) => pattern.test(agent))?.[1],
+    platforms.find(([pattern]) => pattern.test(agent))?.[1],
+  ];
+  return labels.filter(Boolean).join(' · ') || 'Thiết bị chưa xác định';
 }

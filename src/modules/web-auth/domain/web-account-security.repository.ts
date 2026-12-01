@@ -7,6 +7,14 @@ export interface PasswordResetChallenge {
   resendAvailableAt: Date;
 }
 
+export interface WebSessionDetails {
+  id: string;
+  userAgent: string | null;
+  createdAt: Date;
+  refreshedAt: Date;
+  expiresAt: Date;
+}
+
 export interface WebAccountSecurityRepository {
   issuePasswordReset(email: string, challenge: PasswordResetChallenge, now: Date): Promise<boolean>;
   markPasswordResetSent(id: string, now: Date): Promise<void>;
@@ -26,4 +34,11 @@ export interface WebAccountSecurityRepository {
     passwordHash: string;
     now: Date;
   }): Promise<boolean>;
+  listSessions(accountId: string, now: Date): Promise<WebSessionDetails[]>;
+  revokeSessions(
+    accountId: string,
+    currentSessionId: string,
+    now: Date,
+    targetSessionId?: string,
+  ): Promise<boolean>;
 }

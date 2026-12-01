@@ -12,6 +12,7 @@ export const WEB_AUTH_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Bạn có thể yêu cầu mã mới.',
   CURRENT_PASSWORD_INVALID: 'Mật khẩu hiện tại không đúng.',
   PASSWORD_UNCHANGED: 'Hãy chọn mật khẩu khác mật khẩu hiện tại.',
+  USE_CURRENT_SESSION_LOGOUT: 'Dùng nút Đăng xuất để kết thúc phiên hiện tại.',
   INVALID_PROFILE_NAME: 'Họ tên phải có từ 2 đến 100 ký tự.',
   INVALID_PHONE: 'Số điện thoại Việt Nam phải gồm 10 chữ số, bắt đầu bằng 0 hoặc +84.',
   OTP_CHALLENGE_NOT_FOUND: 'Không tìm thấy yêu cầu xác minh. Vui lòng yêu cầu mã mới.',

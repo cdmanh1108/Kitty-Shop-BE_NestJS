@@ -192,6 +192,66 @@ describe('Web account security end-to-end', () => {
     await login(email, newPassword);
   });
 
+  it('keeps the same session after rotation and revokes only the account-owned sessions selected', async () => {
+    const otherAddress = 'another-account@example.test';
+    await createAccount(otherAddress);
+    const current = await login();
+    const secondary = await login(
+      email,
+      oldPassword,
+      'Mozilla/5.0 (iPhone) Version/17.0 Safari/604.1',
+    );
+    const third = await login();
+    const other = await login(otherAddress);
+    const list = await request(server).get(`${base}/sessions`).set('Cookie', current).expect(200);
+    const { sessions } = list.body as {
+      sessions: { id: string; current: boolean; device: string }[];
+    };
+    expect(sessions).toHaveLength(3);
+    expect(sessions.find((session) => session.id === sessionId(current))).toMatchObject({
+      current: true,
+      device: 'Chrome · Windows',
+    });
+    expect(sessions.find((session) => session.id === sessionId(secondary))).toMatchObject({
+      current: false,
+      device: 'Safari · iOS',
+    });
+    expect(JSON.stringify(list.body)).not.toContain(sessionId(other));
+    expect(JSON.stringify(list.body)).not.toContain('Mozilla');
+
+    await post('revoke-session')
+      .set('Cookie', current)
+      .send({ sessionId: sessionId(other) })
+      .expect(200);
+    await request(server).get(`${base}/me`).set('Cookie', other).expect(200);
+    const [concurrentRefresh] = await Promise.all([
+      post('refresh').set('Cookie', secondary).send({}),
+      post('revoke-session')
+        .set('Cookie', current)
+        .send({ sessionId: sessionId(secondary) })
+        .expect(200),
+    ]);
+    expect([200, 401]).toContain(concurrentRefresh.status);
+    if (concurrentRefresh.status === 200) {
+      const replacement = authCookies(concurrentRefresh.headers);
+      await request(server).get(`${base}/me`).set('Cookie', replacement).expect(401);
+      await post('refresh').set('Cookie', replacement).send({}).expect(401);
+    }
+    await request(server).get(`${base}/me`).set('Cookie', secondary).expect(401);
+    await post('refresh').set('Cookie', secondary).send({}).expect(401);
+
+    const refreshed = authCookies(
+      (await post('refresh').set('Cookie', current).send({}).expect(200)).headers,
+    );
+    expect(sessionId(refreshed)).toBe(sessionId(current));
+    await post('revoke-other-sessions').set('Cookie', refreshed).send({}).expect(200);
+    await request(server).get(`${base}/me`).set('Cookie', third).expect(401);
+    await request(server).get(`${base}/me`).set('Cookie', refreshed).expect(200);
+    await request(server).get(`${base}/me`).set('Cookie', other).expect(200);
+    await post('logout').set('Cookie', refreshed).send({}).expect(200);
+    await request(server).get(`${base}/me`).set('Cookie', refreshed).expect(401);
+  });
+
   it('renews pre-release Web cookies through their existing refresh session', async () => {
     const account = await prisma.webAccount.findUniqueOrThrow({
       where: { email },

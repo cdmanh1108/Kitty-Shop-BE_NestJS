@@ -110,6 +110,62 @@ export class PrismaWebAccountSecurityRepository implements WebAccountSecurityRep
     });
   }
 
+  async listSessions(accountId: string, now: Date) {
+    const sessions = await this.prisma.webRefreshTokenFamily.findMany({
+      where: { accountId, ...activeWebSession(now) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        createdAt: true,
+        tokens: {
+          where: { revokedAt: null, expiresAt: { gt: now } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { userAgent: true, createdAt: true, expiresAt: true },
+        },
+      },
+    });
+    return sessions.flatMap(({ id, createdAt, tokens: [token] }) =>
+      token
+        ? [
+            {
+              id,
+              createdAt,
+              refreshedAt: token.createdAt,
+              expiresAt: token.expiresAt,
+              userAgent: token.userAgent,
+            },
+          ]
+        : [],
+    );
+  }
+
+  async revokeSessions(
+    accountId: string,
+    currentSessionId: string,
+    now: Date,
+    targetSessionId?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockWebAccount(tx, accountId);
+      const current = await tx.webRefreshTokenFamily.findFirst({
+        where: { id: currentSessionId, accountId, ...activeWebSession(now) },
+        select: { id: true },
+      });
+      if (!current) return false;
+      await revokeWebSessions(
+        tx,
+        accountId,
+        now,
+        'SESSION_REVOKED',
+        targetSessionId
+          ? { equals: targetSessionId, not: currentSessionId }
+          : { not: currentSessionId },
+      );
+      return true;
+    });
+  }
+
   private async replacePassword(
     tx: Prisma.TransactionClient,
     accountId: string,

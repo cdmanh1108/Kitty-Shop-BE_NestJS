@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Header,
   HttpCode,
   Post,
@@ -38,6 +39,8 @@ import {
   WebPasswordChangeDto,
   WebPasswordResetDto,
   WebResetRequestedDto,
+  WebRevokeSessionDto,
+  WebSessionsDto,
 } from './web-account-security.dto';
 
 @ApiTags('Web - Auth')
@@ -104,6 +107,49 @@ export class WebAccountSecurityController {
     );
     response.clearCookie(this.cookies.accessName, this.cookies.accessOptions);
     response.clearCookie(this.cookies.refreshName, this.cookies.refreshOptions);
+    return { success: true };
+  }
+
+  @Get('sessions')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(WebJwtAuthGuard)
+  @ApiCookieAuth('web-access')
+  @ApiUnauthorizedResponse({ type: ErrorResDto })
+  @ApiOperation({ operationId: 'getWebSessions' })
+  @ApiOkResponse({ type: WebSessionsDto })
+  async sessions(@Req() request: WebAuthRequest): Promise<WebSessionsDto> {
+    const user = request.webUser!;
+    return { sessions: await this.security.listSessions(user.id, user.sessionId) };
+  }
+
+  @Post('revoke-session')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @UseGuards(WebJwtAuthGuard)
+  @ApiCookieAuth('web-access')
+  @ApiUnauthorizedResponse({ type: ErrorResDto })
+  @ApiOperation({ operationId: 'revokeWebSession' })
+  @ApiOkResponse({ type: WebAccountActionDto })
+  async revoke(
+    @Req() request: WebAuthRequest,
+    @Body() input: WebRevokeSessionDto,
+  ): Promise<WebAccountActionDto> {
+    const user = request.webUser!;
+    await this.security.revokeSessions(user.id, user.sessionId, input.sessionId);
+    return { success: true };
+  }
+
+  @Post('revoke-other-sessions')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @UseGuards(WebJwtAuthGuard)
+  @ApiCookieAuth('web-access')
+  @ApiUnauthorizedResponse({ type: ErrorResDto })
+  @ApiOperation({ operationId: 'revokeOtherWebSessions' })
+  @ApiOkResponse({ type: WebAccountActionDto })
+  async revokeOthers(@Req() request: WebAuthRequest): Promise<WebAccountActionDto> {
+    const user = request.webUser!;
+    await this.security.revokeSessions(user.id, user.sessionId);
     return { success: true };
   }
 }
