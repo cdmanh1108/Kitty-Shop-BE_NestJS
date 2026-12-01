@@ -49,6 +49,15 @@ forcing a database-client major upgrade just to remove a CLI advisory.
 override. Keep the override and lockfile together; reassess it during the next
 Prisma upgrade. Do not replace `deepmerge` with its unsafe fast entrypoint.
 
+## Prisma Effect patch — 2026-12-01
+
+The same `@prisma/config` override pins `effect` to **3.22.1** to address
+[GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
+The dependency comes through Prisma tooling and can survive production pruning
+as an optional peer of `@prisma/client`. Verify the dependency tree of both
+Docker targets and run client generation, migration, and schema drift checks
+when updating the override.
+
 ## Verification
 
 Run the registry advisory lookup independently of deterministic local gates:
@@ -61,8 +70,8 @@ npm run format:check
 npm run quality
 ```
 
-Audit output is time-dependent. The original patch reduced production findings
-from 12 to 3; the scoped config override now resolves the remaining chain.
+Audit output is time-dependent. Check the current lockfile and the runner and
+migrator dependency trees before release.
 
 `test/unit/request-parser.spec.ts` starts a database-free Nest probe in a child
 process using the real application configuration and default parser. It verifies
