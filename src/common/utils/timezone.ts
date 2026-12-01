@@ -78,6 +78,12 @@ export function zonedDateKey(reference: Date, timeZone: string): string {
   return `${current.year}-${String(current.month).padStart(2, '0')}-${String(current.day).padStart(2, '0')}`;
 }
 
+export function formatZonedDateTime(reference: Date, timeZone: string): string {
+  const { year, month, day, hour, minute } = parts(reference, timeZone);
+  const twoDigits = (value: number) => String(value).padStart(2, '0');
+  return `${twoDigits(hour)}:${twoDigits(minute)} ${twoDigits(day)}/${twoDigits(month)}/${String(year).padStart(4, '0')}`;
+}
+
 export function zonedMonthRange(reference: Date, timeZone: string): { start: Date; end: Date } {
   const current = parts(reference, timeZone);
   const start = localMidnightUtc(current.year, current.month, 1, timeZone);

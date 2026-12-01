@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { formatZonedDateTime } from '@common/utils/timezone';
 import { listCompletedPaymentLines } from '@modules/finance/public/completed-payment-reader';
 import { calculateRentalPaymentTotals } from '../domain/rental-settlement';
 import { RENTAL_ORDER_SOURCE } from '../domain/rental-order-source';
@@ -61,17 +62,11 @@ export async function enqueueRentalEmail(
       currency: order.currency,
       maximumFractionDigits: 2,
     }).format(Number(value.toString()));
-  const date = (value: Date): string =>
-    new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      dateStyle: 'short',
-      timeStyle: 'short',
-      hour12: false,
-    }).format(value);
+  const timeZone = 'Asia/Ho_Chi_Minh';
   const details = [
-    { label: 'Ngày nhận đồ', value: date(order.rentalStartAt) },
-    { label: 'Ngày trả đồ', value: date(order.rentalEndAt) },
-    { label: 'Múi giờ', value: 'Asia/Ho_Chi_Minh' },
+    { label: 'Ngày nhận đồ', value: formatZonedDateTime(order.rentalStartAt, timeZone) },
+    { label: 'Ngày trả đồ', value: formatZonedDateTime(order.rentalEndAt, timeZone) },
+    { label: 'Múi giờ', value: timeZone },
     { label: 'Tiền thuê', value: money(order.rentalSubtotal) },
     { label: 'Phí phát sinh / giao nhận', value: money(order.chargesTotal) },
     { label: 'Giảm giá', value: money(order.discountTotal) },
