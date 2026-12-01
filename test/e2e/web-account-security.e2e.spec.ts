@@ -168,6 +168,30 @@ describe('Web account security end-to-end', () => {
     await login();
   });
 
+  it('requires the current password and clears all sessions and pending reset codes after a change', async () => {
+    const first = await login();
+    const second = await login();
+    await post('forgot-password').send({ email }).expect(200);
+    await waitForDelivery();
+    const payload = { currentPassword: oldPassword, newPassword };
+    await post('change-password').send(payload).expect(401);
+    await post('change-password')
+      .set('Cookie', first)
+      .send({ ...payload, currentPassword: 'test-wrong-password' })
+      .expect(400)
+      .expect((response) =>
+        expect(response.body).toMatchObject({ code: 'CURRENT_PASSWORD_INVALID' }),
+      );
+    const result = await post('change-password').set('Cookie', first).send(payload).expect(200);
+    expect(authCookies(result.headers)).toBe('kitty_web_access=; kitty_web_refresh=');
+    for (const cookie of [first, second]) {
+      await request(server).get(`${base}/me`).set('Cookie', cookie).expect(401);
+      await post('refresh').set('Cookie', cookie).send({}).expect(401);
+    }
+    expect(await prisma.webPasswordReset.count()).toBe(0);
+    await login(email, newPassword);
+  });
+
   it('renews pre-release Web cookies through their existing refresh session', async () => {
     const account = await prisma.webAccount.findUniqueOrThrow({
       where: { email },

@@ -810,6 +810,94 @@
         "x-api-surface": "web"
       }
     },
+    "/web/auth/change-password": {
+      "post": {
+        "operationId": "changeWebPassword",
+        "parameters": [
+          {
+            "name": "x-kitty-web-client-context",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 180
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebPasswordChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAccountActionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "web-access": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "Web - Auth"
+        ],
+        "x-api-surface": "web"
+      }
+    },
     "/web/cart": {
       "get": {
         "operationId": "getCart",
@@ -2485,6 +2573,27 @@
         },
         "required": [
           "success"
+        ]
+      },
+      "WebPasswordChangeDto": {
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 64
+          },
+          "currentPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "newPassword",
+          "currentPassword"
         ]
       },
       "CartGetResDto": {

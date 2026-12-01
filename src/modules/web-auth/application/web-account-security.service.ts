@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { hash } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 import { createHmac, randomUUID } from 'node:crypto';
 import { setImmediate, setTimeout as delay } from 'node:timers/promises';
 import { CLOCK, type Clock } from '@common/clock/clock';
@@ -15,6 +15,7 @@ import {
   WEB_ACCOUNT_SECURITY_REPOSITORY,
   type WebAccountSecurityRepository,
 } from '../domain/web-account-security.repository';
+import { WEB_AUTH_REPOSITORY, type WebAuthRepository } from '../domain/web-auth.repository';
 import { webAuthError } from '../domain/web-auth.errors';
 import {
   VERIFICATION_CODE_GENERATOR,
@@ -31,6 +32,7 @@ export class WebAccountSecurityService {
   constructor(
     @Inject(WEB_ACCOUNT_SECURITY_REPOSITORY)
     private readonly security: WebAccountSecurityRepository,
+    @Inject(WEB_AUTH_REPOSITORY) private readonly accounts: WebAuthRepository,
     @Inject(VERIFICATION_CODE_GENERATOR) private readonly codes: VerificationCodeGenerator,
     @Inject(VERIFICATION_CODE_SENDER) private readonly sender: VerificationCodeSender,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -80,6 +82,32 @@ export class WebAccountSecurityService {
       }))
     )
       webAuthError('PASSWORD_RESET_INVALID');
+  }
+
+  async changePassword(
+    accountId: string,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    validateWebAuthPassword(currentPassword);
+    validateWebAuthPassword(newPassword);
+    const account = await this.accounts.findAccountById(accountId);
+    if (!account || account.disabledAt || !account.emailVerifiedAt) webAuthError('AUTH_REQUIRED');
+    if (!(await compare(currentPassword, account.passwordHash)))
+      webAuthError('CURRENT_PASSWORD_INVALID');
+    if (currentPassword === newPassword) webAuthError('PASSWORD_UNCHANGED');
+    const passwordHash = await hash(newPassword, 12);
+    if (
+      !(await this.security.changePassword({
+        accountId,
+        sessionId,
+        previousHash: account.passwordHash,
+        passwordHash,
+        now: this.clock.now(),
+      }))
+    )
+      webAuthError('AUTH_REQUIRED');
   }
 
   private async deliverPasswordReset(email: string, code: string, id: string) {

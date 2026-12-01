@@ -157,7 +157,8 @@ database. See [TESTING.md](TESTING.md); no development DB is repurposed for dest
 ## Web storefront password recovery and sessions
 
 - `POST /web/auth/forgot-password` accepts a normalized email and returns the same resend cooldown for every valid address. Eligible accounts receive an email OTP using the existing provider. Delivery runs after the response path and a missed delivery can be retried after the cooldown.
-- `POST /web/auth/reset-password` requires the email, one-time code and new password. The reset code hash is scoped to the current challenge and has an expiry and an attempt limit. A resend after the cooldown replaces the previous challenge. Successful use and the existing auth cleanup job remove reset records.
+- `POST /web/auth/reset-password` requires the email, one-time code and new password. The reset code hash is scoped to the current challenge and has an expiry and an attempt limit. A resend after the cooldown replaces the previous challenge. Successful use, password change and the existing auth cleanup job remove reset records.
+- `POST /web/auth/change-password` requires the current password and an active session. Password replacement and revocation of all Web sessions share one transaction. A fresh login uses the new password.
 - Access JWTs carry the refresh family ID in `sid`. On each authenticated Web request, the backend checks that the family belongs to the account and has a live refresh grant. Password replacement and logout prevent subsequent use of either credential. The existing Admin authentication surface is independent.
 
 Apply migration `202612010001_web_password_resets`, finish rolling out the backend, then

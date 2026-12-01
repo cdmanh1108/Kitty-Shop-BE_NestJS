@@ -19,4 +19,11 @@ export interface WebAccountSecurityRepository {
     maxAttempts: number;
     now: Date;
   }): Promise<boolean>;
+  changePassword(input: {
+    accountId: string;
+    sessionId: string;
+    previousHash: string;
+    passwordHash: string;
+    now: Date;
+  }): Promise<boolean>;
 }

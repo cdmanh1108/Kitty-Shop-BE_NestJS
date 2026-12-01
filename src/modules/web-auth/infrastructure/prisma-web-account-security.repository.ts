@@ -6,7 +6,7 @@ import type {
   PasswordResetChallenge,
   WebAccountSecurityRepository,
 } from '../domain/web-account-security.repository';
-import { lockWebAccount, revokeWebSessions } from './web-session-persistence';
+import { activeWebSession, lockWebAccount, revokeWebSessions } from './web-session-persistence';
 
 @Injectable()
 export class PrismaWebAccountSecurityRepository implements WebAccountSecurityRepository {
@@ -77,6 +77,34 @@ export class PrismaWebAccountSecurityRepository implements WebAccountSecurityRep
         input.passwordHash,
         input.now,
         'PASSWORD_RESET',
+      );
+      return true;
+    });
+  }
+
+  async changePassword(input: Parameters<WebAccountSecurityRepository['changePassword']>[0]) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockWebAccount(tx, input.accountId);
+      const session = await tx.webRefreshTokenFamily.findFirst({
+        where: {
+          id: input.sessionId,
+          accountId: input.accountId,
+          ...activeWebSession(input.now),
+          account: {
+            passwordHash: input.previousHash,
+            disabledAt: null,
+            emailVerifiedAt: { not: null },
+          },
+        },
+        select: { id: true },
+      });
+      if (!session) return false;
+      await this.replacePassword(
+        tx,
+        input.accountId,
+        input.passwordHash,
+        input.now,
+        'PASSWORD_CHANGED',
       );
       return true;
     });

@@ -14,6 +14,13 @@ export class WebPasswordResetDto extends IntersectionType(
   IntersectionType(WebNewPasswordDto, PickType(WebVerifyOtpDto, ['otp'] as const)),
 ) {}
 
+export class WebPasswordChangeDto extends WebNewPasswordDto {
+  @ApiProperty({ format: 'password', minLength: 8, maxLength: 64 })
+  @IsString()
+  @Length(8, 64)
+  currentPassword!: string;
+}
+
 export class WebResetRequestedDto {
   @ApiProperty({ type: 'integer', minimum: 1 })
   retryAfterSeconds!: number;
