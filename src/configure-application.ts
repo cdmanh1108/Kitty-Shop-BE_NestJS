@@ -4,7 +4,7 @@ import type { ValidationError } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
-import type { Application } from 'express';
+import type { Application, NextFunction, Request, Response } from 'express';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import type { AppConfiguration } from './config/configuration';
 import { createAdminOpenApiDocument, createWebOpenApiDocument } from './common/swagger/openapi';
@@ -16,7 +16,15 @@ export function configureApplication(app: INestApplication): void {
 
   app.useLogger(new ApplicationLogger());
   app.use(helmet());
-  app.setGlobalPrefix(config.get('apiPrefix', { infer: true }));
+  const apiPrefix = config.get('apiPrefix', { infer: true }).replace(/^\/+|\/+$/g, '');
+  app.setGlobalPrefix(apiPrefix);
+  app.use(`/${apiPrefix}`, (_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('X-Robots-Tag', 'noindex');
+    next();
+  });
+  app.getHttpAdapter().get('/robots.txt', (_request: Request, response: Response) => {
+    response.type('text/plain').send('User-agent: *\nAllow: /\n');
+  });
 
   if (config.get('trustProxy', { infer: true })) {
     (app.getHttpAdapter().getInstance() as Application).set('trust proxy', 1);
